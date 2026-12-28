@@ -1,0 +1,34 @@
+[AC1] package root: round2
+[AC1] PRESENT README.md
+[AC1] PRESENT task/brief.md
+[AC1] PRESENT task/contract.md
+[AC1] PRESENT task/issues/r1-double-complete.md
+[AC1] PRESENT task/issues/r2-oversell.md
+[AC1] PRESENT task/issues/r3-time-and-grams.md
+[AC1] PRESENT workspace/shanfan-roastery/api/app/main.py
+[AC1] PRESENT workspace/shanfan-roastery/api/requirements.txt
+[AC1] PRESENT workspace/shanfan-roastery/web/package.json
+[AC1] PRESENT workspace/shanfan-roastery/web/package-lock.json
+[AC1] PRESENT workspace/shanfan-roastery/web/src/App.tsx
+[AC1] PRESENT workspace/shanfan-roastery/data/legacy_import.json
+[AC1] PRESENT workspace/shanfan-roastery/tests/conftest.py
+[AC1] PRESENT solution/README.md
+[AC1] PRESENT solution/fix.patch
+[AC1] PRESENT solution/shanfan-roastery/api/app/backfill.py
+[AC1] PRESENT solution/shanfan-roastery/api/app/idempotency.py
+[AC1] PRESENT solution/shanfan-roastery/web/src/cache.ts
+[AC1] PRESENT solution/shanfan-roastery/web/src/components/CompleteRoastDialog.tsx
+[AC1] PRESENT verifier/run_all.py
+[AC1] PRESENT verifier/check_uniqueness.py
+[AC1] PRESENT verifier/ui/run_ui.mjs
+[AC1] PRESENT verifier/ui/package.json
+[AC1] PRESENT provenance/README.md
+[AC1] PRESENT provenance/files.csv
+[AC1] PRESENT provenance/THIRD_PARTY.md
+[AC1] PRESENT provenance/LICENSE-MIT.txt
+[AC1] PRESENT provenance/LICENSE-CC-BY-4.0.txt
+[AC1] PRESENT provenance/LICENSE-OFL-1.1.txt
+[AC1] PRESENT verification/README.md
+[AC1] PRESENT docs/checks/ac-states.log
+[AC1] issues: r1-double-complete.md, r2-oversell.md, r3-time-and-grams.md
+[AC1] RESULT: PASS required=31
