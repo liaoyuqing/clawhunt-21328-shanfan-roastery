@@ -1,0 +1,25 @@
+{
+  "results": [
+    {
+      "name": "double-click-completes-once-and-invalidates",
+      "status": "PASS"
+    },
+    {
+      "name": "slow-response-retry-reuses-command-id",
+      "status": "PASS"
+    },
+    {
+      "name": "reservation-refreshes-list-detail-dialog",
+      "status": "PASS"
+    },
+    {
+      "name": "stale-dialog-oversell-shows-error-and-refreshes",
+      "status": "PASS"
+    },
+    {
+      "name": "reports-refresh-after-completion",
+      "status": "PASS"
+    }
+  ],
+  "failed": 0
+}

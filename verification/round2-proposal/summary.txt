@@ -1,0 +1,19 @@
+山矾烘焙所 21328 · verifier summary
+target: shanfan-roastery
+[PASS] AC1-package-completeness :: exit=0
+[PASS] AC5-uniqueness-and-provenance :: exit=0
+[PASS] AC2-target-venv :: exit=0
+[PASS] AC2-install-api-deps :: exit=0
+[PASS] AC2-legacy-regression :: exit=0
+[PASS] AC2-install-verifier-deps :: exit=0
+[PASS] AC2-web-npm-ci :: exit=0
+[PASS] AC2-web-typecheck :: exit=0
+[PASS] AC2-web-build :: exit=0
+[PASS] AC2-verifier-ui-deps :: exit=0
+[PASS] AC2-seed-deterministic :: digest_equal=True ledger=5452 roasts=123 reservations=121
+[PASS] AC3-backfill-legacy-history :: raw=True fixed=True
+[PASS] AC3-complete-is-atomic :: fault_http=500
+[PASS] AC3-AC4-http-verifier :: 20 passed in 14.66s
+[PASS] AC3-states-probe :: exit=0
+[PASS] AC3-AC4-playwright-ui :: [UI] RESULT: PASS (passed=5, failed=0)
+RESULT: PASS (passed=16 failed=0)

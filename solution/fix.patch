@@ -1,0 +1,1079 @@
+diff --git a/api/app/backfill.py b/api/app/backfill.py
+new file mode 100644
+index 0000000..4a19373
+--- /dev/null
++++ b/api/app/backfill.py
+@@ -0,0 +1,66 @@
++from . import units
++from .db import connect
++from .timeutil import business_date
++
++
++def _exact_signed(kg: str, old_grams: int) -> int:
++    exact = units.kg_to_grams(kg)
++    return exact if int(old_grams) >= 0 else -exact
++
++
++def run(conn) -> dict:
++    counts = {"ledgerGrams": 0, "ledgerDates": 0, "greenLots": 0, "roasts": 0, "roastedLots": 0}
++    for row in conn.execute("SELECT id, qty_kg, qty_grams, occurred_at, business_date FROM ledger").fetchall():
++        new_grams = int(row["qty_grams"])
++        if row["qty_kg"] is not None:
++            new_grams = _exact_signed(row["qty_kg"], row["qty_grams"])
++        new_date = business_date(row["occurred_at"])
++        if new_grams != int(row["qty_grams"]):
++            conn.execute("UPDATE ledger SET qty_grams = ? WHERE id = ?", (new_grams, row["id"]))
++            counts["ledgerGrams"] += 1
++        if new_date != row["business_date"]:
++            conn.execute("UPDATE ledger SET business_date = ? WHERE id = ?", (new_date, row["id"]))
++            counts["ledgerDates"] += 1
++    for row in conn.execute("SELECT id, received_kg, received_grams FROM green_lots").fetchall():
++        new_grams = units.kg_to_grams(row["received_kg"])
++        if new_grams != int(row["received_grams"]):
++            conn.execute("UPDATE green_lots SET received_grams = ? WHERE id = ?", (new_grams, row["id"]))
++            counts["greenLots"] += 1
++    for row in conn.execute("SELECT id, planned_kg, planned_grams, green_input_kg, green_input_grams, output_kg, output_grams FROM roasts").fetchall():
++        planned = units.kg_to_grams(row["planned_kg"])
++        input_grams = units.kg_to_grams(row["green_input_kg"]) if row["green_input_kg"] is not None else None
++        output_grams = units.kg_to_grams(row["output_kg"]) if row["output_kg"] is not None else None
++        old_input = int(row["green_input_grams"]) if row["green_input_grams"] is not None else None
++        old_output = int(row["output_grams"]) if row["output_grams"] is not None else None
++        if planned != int(row["planned_grams"]) or input_grams != old_input or output_grams != old_output:
++            conn.execute("UPDATE roasts SET planned_grams = ?, green_input_grams = ?, output_grams = ? WHERE id = ?", (planned, input_grams, output_grams, row["id"]))
++            counts["roasts"] += 1
++    for row in conn.execute("SELECT id, consumed_grams FROM green_lots").fetchall():
++        total = conn.execute("SELECT COALESCE(SUM(qty_grams), 0) AS s FROM ledger WHERE account = 'GREEN' AND green_lot_id = ? AND entry_type IN ('ROAST_CONSUME', 'VOID_GREEN_RESTORE')", (row["id"],)).fetchone()["s"]
++        new_consumed = -int(total)
++        if new_consumed != int(row["consumed_grams"]):
++            conn.execute("UPDATE green_lots SET consumed_grams = ? WHERE id = ?", (new_consumed, row["id"]))
++            counts["greenLots"] += 1
++    for row in conn.execute("SELECT l.id AS id, l.grams_in AS grams_in, r.output_grams AS output_grams FROM roasted_lots l JOIN roasts r ON r.id = l.roast_id").fetchall():
++        if row["output_grams"] is not None and int(row["output_grams"]) != int(row["grams_in"]):
++            conn.execute("UPDATE roasted_lots SET grams_in = ? WHERE id = ?", (int(row["output_grams"]), row["id"]))
++            counts["roastedLots"] += 1
++    return {"updated": sum(counts.values()), "counts": counts}
++
++
++def run_standalone() -> dict:
++    conn = connect()
++    try:
++        conn.execute("BEGIN IMMEDIATE")
++        try:
++            result = run(conn)
++            conn.execute("COMMIT")
++        except BaseException:
++            try:
++                conn.execute("ROLLBACK")
++            except Exception:
++                pass
++            raise
++        return result
++    finally:
++        conn.close()
+diff --git a/api/app/counts.py b/api/app/counts.py
+index bbb0e9b..e878677 100644
+--- a/api/app/counts.py
++++ b/api/app/counts.py
+@@ -1,10 +1,17 @@
++from . import idempotency, inventory
+ from .db import connect
+ from .errors import ApiError
+-from . import inventory
+ from .ledger import add_entry
+ from .timeutil import business_date, now_iso
+ 
+ 
++def _rollback(conn) -> None:
++    try:
++        conn.execute("ROLLBACK")
++    except Exception:
++        pass
++
++
+ def count_dict(row) -> dict:
+     return {
+         "id": row["id"], "scope": row["scope"], "targetId": row["target_id"],
+@@ -32,39 +39,52 @@ def list_counts(conn, scope=None, target_id=None, limit=50, offset=0) -> dict:
+ def create_count(payload) -> dict:
+     conn = connect()
+     try:
+-        now = now_iso()
+-        bdate = business_date(now)
+-        counted_by = payload.countedBy or "盘点员"
+-        note = payload.note or ""
+-        if payload.scope == "GREEN":
+-            row = inventory.get_green_lot_row(conn, payload.targetId)
+-            info = inventory.green_lot_dict(conn, row)
+-            delta = int(payload.countedGrams) - info["availableGrams"]
+-            conn.execute("UPDATE green_lots SET adjust_grams = adjust_grams + ? WHERE id = ?", (delta, payload.targetId))
+-            entry = add_entry(conn, entry_type="COUNT_ADJUST", account="GREEN", qty_grams=delta,
+-                              occurred_at=now, business_date=bdate, green_lot_id=payload.targetId,
+-                              operation_id=payload.commandId, note="盘点调整：" + note)
+-        else:
+-            row = inventory.get_roasted_lot_row(conn, payload.targetId)
+-            info = inventory.roasted_lot_dict(conn, row)
+-            if int(payload.countedGrams) < info["reservedGrams"]:
+-                raise ApiError(409, "COUNT_BELOW_RESERVED", "盘点数低于有效预定量", reservedGrams=info["reservedGrams"])
+-            on_hand = info["gramsIn"] + info["adjustGrams"] - info["shippedGrams"]
+-            delta = int(payload.countedGrams) - on_hand
+-            conn.execute("UPDATE roasted_lots SET adjust_grams = adjust_grams + ? WHERE id = ?", (delta, payload.targetId))
+-            entry = add_entry(conn, entry_type="COUNT_ADJUST", account="ROASTED", qty_grams=delta,
+-                              occurred_at=now, business_date=bdate, roasted_lot_id=payload.targetId,
+-                              operation_id=payload.commandId, note="盘点调整：" + note)
+-        cur = conn.execute(
+-            "INSERT INTO inventory_counts(scope, target_id, counted_grams, delta_grams, note, counted_by, counted_at, business_date, command_id) VALUES (?,?,?,?,?,?,?,?,?)",
+-            (payload.scope, payload.targetId, int(payload.countedGrams), delta, note, counted_by, now, bdate, payload.commandId or ("auto-" + now)),
+-        )
+-        crow = conn.execute("SELECT * FROM inventory_counts WHERE id = ?", (cur.lastrowid,)).fetchone()
+-        result = {"count": count_dict(crow), "ledgerEntry": entry, "commandId": payload.commandId}
+-        if payload.scope == "GREEN":
+-            result["greenLot"] = inventory.green_lot_dict(conn, inventory.get_green_lot_row(conn, payload.targetId))
+-        else:
+-            result["roastedLot"] = inventory.roasted_lot_dict(conn, inventory.get_roasted_lot_row(conn, payload.targetId))
+-        return result
++        conn.execute("BEGIN IMMEDIATE")
++        try:
++            body = {"scope": payload.scope, "targetId": int(payload.targetId), "countedGrams": int(payload.countedGrams),
++                    "note": payload.note or "", "countedBy": payload.countedBy or "盘点员"}
++            receipt = idempotency.lookup(conn, payload.commandId, "POST /api/v1/inventory/counts", body)
++            if receipt is not None:
++                conn.execute("COMMIT")
++                return receipt
++            now = now_iso()
++            bdate = business_date(now)
++            counted_by = payload.countedBy or "盘点员"
++            note = payload.note or ""
++            if payload.scope == "GREEN":
++                row = inventory.get_green_lot_row(conn, payload.targetId)
++                info = inventory.green_lot_dict(conn, row)
++                delta = int(payload.countedGrams) - info["availableGrams"]
++                conn.execute("UPDATE green_lots SET adjust_grams = adjust_grams + ? WHERE id = ?", (delta, payload.targetId))
++                entry = add_entry(conn, entry_type="COUNT_ADJUST", account="GREEN", qty_grams=delta,
++                                  occurred_at=now, business_date=bdate, green_lot_id=payload.targetId,
++                                  operation_id=payload.commandId, note="盘点调整：" + note)
++            else:
++                row = inventory.get_roasted_lot_row(conn, payload.targetId)
++                info = inventory.roasted_lot_dict(conn, row)
++                if int(payload.countedGrams) < info["reservedGrams"]:
++                    raise ApiError(409, "COUNT_BELOW_RESERVED", "盘点数低于有效预定量", reservedGrams=info["reservedGrams"])
++                on_hand = info["gramsIn"] + info["adjustGrams"] - info["shippedGrams"]
++                delta = int(payload.countedGrams) - on_hand
++                conn.execute("UPDATE roasted_lots SET adjust_grams = adjust_grams + ? WHERE id = ?", (delta, payload.targetId))
++                entry = add_entry(conn, entry_type="COUNT_ADJUST", account="ROASTED", qty_grams=delta,
++                                  occurred_at=now, business_date=bdate, roasted_lot_id=payload.targetId,
++                                  operation_id=payload.commandId, note="盘点调整：" + note)
++            cur = conn.execute(
++                "INSERT INTO inventory_counts(scope, target_id, counted_grams, delta_grams, note, counted_by, counted_at, business_date, command_id) VALUES (?,?,?,?,?,?,?,?,?)",
++                (payload.scope, int(payload.targetId), int(payload.countedGrams), delta, note, counted_by, now, bdate, payload.commandId),
++            )
++            crow = conn.execute("SELECT * FROM inventory_counts WHERE id = ?", (cur.lastrowid,)).fetchone()
++            result = {"count": count_dict(crow), "ledgerEntry": entry, "commandId": payload.commandId}
++            if payload.scope == "GREEN":
++                result["greenLot"] = inventory.green_lot_dict(conn, inventory.get_green_lot_row(conn, payload.targetId))
++            else:
++                result["roastedLot"] = inventory.roasted_lot_dict(conn, inventory.get_roasted_lot_row(conn, payload.targetId))
++            idempotency.save(conn, payload.commandId, "POST /api/v1/inventory/counts", body, 200, result)
++            conn.execute("COMMIT")
++            return result
++        except BaseException:
++            _rollback(conn)
++            raise
+     finally:
+-        conn.close()
+\ No newline at end of file
++        conn.close()
+diff --git a/api/app/idempotency.py b/api/app/idempotency.py
+new file mode 100644
+index 0000000..2c75bcb
+--- /dev/null
++++ b/api/app/idempotency.py
+@@ -0,0 +1,27 @@
++import hashlib
++import json
++
++from .errors import ApiError
++from .timeutil import now_iso
++
++
++def body_hash(body: dict) -> str:
++    canonical = json.dumps(body, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
++    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
++
++
++def lookup(conn, command_id: str, endpoint: str, body: dict):
++    row = conn.execute("SELECT * FROM commands WHERE command_id = ?", (command_id,)).fetchone()
++    if row is None:
++        return None
++    if row["endpoint"] != endpoint or row["body_hash"] != body_hash(body):
++        raise ApiError(409, "COMMAND_CONFLICT", "同一命令号对应了不同的请求内容")
++    return json.loads(row["response_json"])
++
++
++def save(conn, command_id: str, endpoint: str, body: dict, status_code: int, response: dict) -> None:
++    conn.execute(
++        "INSERT INTO commands(command_id, endpoint, body_hash, status_code, response_json, created_at) VALUES (?,?,?,?,?,?)",
++        (command_id, endpoint, body_hash(body), int(status_code),
++         json.dumps(response, ensure_ascii=False, separators=(",", ":")), now_iso()),
++    )
+diff --git a/api/app/main.py b/api/app/main.py
+index dbbf8a5..44ab97e 100644
+--- a/api/app/main.py
++++ b/api/app/main.py
+@@ -1,9 +1,10 @@
++import os
+ from contextlib import asynccontextmanager
+ 
+ from fastapi import FastAPI, Query, Request
+ from fastapi.responses import JSONResponse
+ 
+-from . import counts as count_service
++from . import backfill, counts as count_service
+ from . import inventory, ledger as ledger_service, migrations, reports as report_service
+ from . import reservations as reservation_service
+ from . import roasts as roast_service
+@@ -15,6 +16,12 @@ from .schemas import CancelIn, CompleteIn, CountIn, ReopenIn, ReservationIn, Voi
+ @asynccontextmanager
+ async def lifespan(app: FastAPI):
+     migrations.ensure_schema()
++    if os.environ.get("SHANFAN_BACKFILL", "on") != "off":
++        conn = connect()
++        try:
++            backfill.run(conn)
++        finally:
++            conn.close()
+     yield
+ 
+ 
+@@ -163,3 +170,7 @@ def create_count(payload: CountIn):
+ @app.get("/api/v1/reports/daily")
+ def daily_report(date: str | None = None, month: str | None = None):
+     return report_service.daily(date=date, month=month)
++
++@app.post("/api/v1/maintenance/backfill")
++def maintenance_backfill():
++    return backfill.run_standalone()
+diff --git a/api/app/reports.py b/api/app/reports.py
+index 1ac9d58..9731596 100644
+--- a/api/app/reports.py
++++ b/api/app/reports.py
+@@ -1,7 +1,8 @@
+ from datetime import datetime
++from decimal import Decimal
+ from .db import connect
+ from .errors import ApiError
+-from .timeutil import month_days
++from .timeutil import business_date, day_bounds_utc, month_bounds_utc, month_days
+ 
+ 
+ def _validate_date(date: str) -> str:
+@@ -23,34 +24,51 @@ def _validate_month(month: str) -> str:
+ def _yield_percent(green: int, output: int) -> str:
+     if green <= 0:
+         return "0.00"
+-    return "%.2f" % (output * 100.0 / green)
++    return format((Decimal(output) * Decimal(100) / Decimal(green)).quantize(Decimal("0.01")), "f")
+ 
+ 
+ def daily(date=None, month=None) -> dict:
+     if date is not None:
+         date = _validate_date(date)
+         days = [date]
++        start_utc, end_utc = day_bounds_utc(date)
+         month_out = None
+     elif month is not None:
+         month = _validate_month(month)
+         days = month_days(month)
++        start_utc, end_utc = month_bounds_utc(month)
+         month_out = month
+     else:
+         raise ApiError(422, "MISSING_PARAM", "需要 date 或 month")
+     conn = connect()
+     try:
++        buckets = {}
++        for day in days:
++            buckets[day] = {"roasts": [], "reservations": []}
++        roast_rows = conn.execute(
++            "SELECT * FROM roasts WHERE status = 'COMPLETED' AND completed_at >= ? AND completed_at < ?", (start_utc, end_utc)).fetchall()
++        for r in roast_rows:
++            key = business_date(r["completed_at"])
++            if key in buckets:
++                buckets[key]["roasts"].append(r)
++        res_rows = conn.execute(
++            "SELECT * FROM reservations WHERE status = 'ACTIVE' AND created_at >= ? AND created_at < ?", (start_utc, end_utc)).fetchall()
++        for r in res_rows:
++            key = business_date(r["created_at"])
++            if key in buckets:
++                buckets[key]["reservations"].append(r)
+         rows = []
+         for day in days:
+-            roast_rows = conn.execute("SELECT * FROM roasts WHERE status = 'COMPLETED' AND substr(completed_at, 1, 10) = ?", (day,)).fetchall()
+-            green = sum(int(r["green_input_grams"] or 0) for r in roast_rows)
+-            output = sum(int(r["output_grams"] or 0) for r in roast_rows)
+-            res_rows = conn.execute("SELECT * FROM reservations WHERE status = 'ACTIVE' AND substr(created_at, 1, 10) = ?", (day,)).fetchall()
++            roasts = buckets[day]["roasts"]
++            reservations = buckets[day]["reservations"]
++            green = sum(int(r["green_input_grams"] or 0) for r in roasts)
++            output = sum(int(r["output_grams"] or 0) for r in roasts)
+             rows.append({
+-                "date": day, "completedCount": len(roast_rows),
++                "date": day, "completedCount": len(roasts),
+                 "greenInputGrams": green, "outputGrams": output,
+                 "yieldPercent": _yield_percent(green, output),
+-                "reservedCount": len(res_rows),
+-                "reservedGrams": sum(int(r["qty_grams"]) for r in res_rows),
++                "reservedCount": len(reservations),
++                "reservedGrams": sum(int(r["qty_grams"]) for r in reservations),
+             })
+         totals = {
+             "completedCount": sum(r["completedCount"] for r in rows),
+diff --git a/api/app/reservations.py b/api/app/reservations.py
+index 941f1d7..08bec1b 100644
+--- a/api/app/reservations.py
++++ b/api/app/reservations.py
+@@ -1,12 +1,17 @@
+-import time
+-import uuid
++from . import idempotency, inventory
+ from .db import connect
+ from .errors import ApiError
+-from . import inventory
+ from .ledger import add_entry
+ from .timeutil import business_date, now_iso
+ 
+ 
++def _rollback(conn) -> None:
++    try:
++        conn.execute("ROLLBACK")
++    except Exception:
++        pass
++
++
+ def reservation_dict(row) -> dict:
+     return {
+         "id": row["id"], "orderNo": row["order_no"], "roastedLotId": row["roasted_lot_id"],
+@@ -43,33 +48,44 @@ def list_reservations(conn, roasted_lot_id=None, status=None, order_no=None, lim
+ def create_reservation(payload) -> dict:
+     conn = connect()
+     try:
+-        lot = conn.execute("SELECT * FROM roasted_lots WHERE id = ?", (payload.roastedLotId,)).fetchone()
+-        if lot is None:
+-            raise ApiError(404, "ROASTED_LOT_NOT_FOUND", "熟豆批不存在")
+-        if lot["status"] != "ACTIVE":
+-            raise ApiError(409, "INVALID_STATE", "该熟豆批已作废，不能预留")
+-        info = inventory.roasted_lot_dict(conn, lot)
+-        if int(payload.qtyGrams) > info["availableGrams"]:
+-            raise ApiError(409, "INSUFFICIENT_STOCK", "可预留量不足", availableGrams=info["availableGrams"])
+-        time.sleep(0.03)
+-        now = now_iso()
+-        bdate = business_date(now)
+-        command = (payload.commandId or "auto") + "-" + uuid.uuid4().hex[:8]
+-        cur = conn.execute(
+-            "INSERT INTO reservations(order_no, roasted_lot_id, qty_grams, status, command_id, created_at) VALUES (?,?,?, 'ACTIVE', ?, ?)",
+-            (payload.orderNo, payload.roastedLotId, int(payload.qtyGrams), command, now),
+-        )
+-        rid = cur.lastrowid
+-        add_entry(conn, entry_type="RESERVATION", account="ORDER", qty_grams=int(payload.qtyGrams),
+-                  occurred_at=now, business_date=bdate, reservation_id=rid, roasted_lot_id=payload.roastedLotId,
+-                  operation_id=command, note="订单预留")
+-        row = conn.execute("SELECT * FROM reservations WHERE id = ?", (rid,)).fetchone()
+-        lot_row = conn.execute("SELECT * FROM roasted_lots WHERE id = ?", (payload.roastedLotId,)).fetchone()
+-        return {
+-            "reservation": reservation_dict(row),
+-            "roastedLot": inventory.roasted_lot_dict(conn, lot_row),
+-            "commandId": payload.commandId,
+-        }
++        conn.execute("BEGIN IMMEDIATE")
++        try:
++            body = {"roastedLotId": int(payload.roastedLotId), "qtyGrams": int(payload.qtyGrams), "orderNo": payload.orderNo}
++            receipt = idempotency.lookup(conn, payload.commandId, "POST /api/v1/reservations", body)
++            if receipt is not None:
++                conn.execute("COMMIT")
++                return receipt
++            lot = conn.execute("SELECT * FROM roasted_lots WHERE id = ?", (payload.roastedLotId,)).fetchone()
++            if lot is None:
++                raise ApiError(404, "ROASTED_LOT_NOT_FOUND", "熟豆批不存在")
++            if lot["status"] != "ACTIVE":
++                raise ApiError(409, "INVALID_STATE", "该熟豆批已作废，不能预留")
++            info = inventory.roasted_lot_dict(conn, lot)
++            if int(payload.qtyGrams) > info["availableGrams"]:
++                raise ApiError(409, "INSUFFICIENT_STOCK", "可预留量不足", availableGrams=info["availableGrams"])
++            now = now_iso()
++            bdate = business_date(now)
++            cur = conn.execute(
++                "INSERT INTO reservations(order_no, roasted_lot_id, qty_grams, status, command_id, created_at) VALUES (?,?,?, 'ACTIVE', ?, ?)",
++                (payload.orderNo, int(payload.roastedLotId), int(payload.qtyGrams), payload.commandId, now),
++            )
++            rid = int(cur.lastrowid)
++            add_entry(conn, entry_type="RESERVATION", account="ORDER", qty_grams=int(payload.qtyGrams),
++                      occurred_at=now, business_date=bdate, reservation_id=rid, roasted_lot_id=int(payload.roastedLotId),
++                      operation_id=payload.commandId, note="订单预留")
++            row = _reservation_row(conn, rid)
++            lot_row = conn.execute("SELECT * FROM roasted_lots WHERE id = ?", (payload.roastedLotId,)).fetchone()
++            result = {
++                "reservation": reservation_dict(row),
++                "roastedLot": inventory.roasted_lot_dict(conn, lot_row),
++                "commandId": payload.commandId,
++            }
++            idempotency.save(conn, payload.commandId, "POST /api/v1/reservations", body, 200, result)
++            conn.execute("COMMIT")
++            return result
++        except BaseException:
++            _rollback(conn)
++            raise
+     finally:
+         conn.close()
+ 
+@@ -77,21 +93,34 @@ def create_reservation(payload) -> dict:
+ def cancel_reservation(reservation_id: int, payload) -> dict:
+     conn = connect()
+     try:
+-        row = _reservation_row(conn, reservation_id)
+-        if row["status"] != "ACTIVE":
+-            raise ApiError(409, "INVALID_STATE", "只有有效预留可以取消")
+-        now = now_iso()
+-        bdate = business_date(now)
+-        conn.execute("UPDATE reservations SET status = 'CANCELLED', cancelled_at = ? WHERE id = ?", (now, reservation_id))
+-        add_entry(conn, entry_type="RESERVATION_CANCEL", account="ORDER", qty_grams=-int(row["qty_grams"]),
+-                  occurred_at=now, business_date=bdate, reservation_id=reservation_id,
+-                  roasted_lot_id=row["roasted_lot_id"], operation_id=payload.commandId, note="取消预留")
+-        row = _reservation_row(conn, reservation_id)
+-        lot_row = conn.execute("SELECT * FROM roasted_lots WHERE id = ?", (row["roasted_lot_id"],)).fetchone()
+-        return {
+-            "reservation": reservation_dict(row),
+-            "roastedLot": inventory.roasted_lot_dict(conn, lot_row),
+-            "commandId": payload.commandId,
+-        }
++        conn.execute("BEGIN IMMEDIATE")
++        try:
++            body = {"reservationId": reservation_id}
++            receipt = idempotency.lookup(conn, payload.commandId, "POST /api/v1/reservations/cancel", body)
++            if receipt is not None:
++                conn.execute("COMMIT")
++                return receipt
++            row = _reservation_row(conn, reservation_id)
++            if row["status"] != "ACTIVE":
++                raise ApiError(409, "INVALID_STATE", "只有有效预留可以取消")
++            now = now_iso()
++            bdate = business_date(now)
++            conn.execute("UPDATE reservations SET status = 'CANCELLED', cancelled_at = ? WHERE id = ?", (now, reservation_id))
++            add_entry(conn, entry_type="RESERVATION_CANCEL", account="ORDER", qty_grams=-int(row["qty_grams"]),
++                      occurred_at=now, business_date=bdate, reservation_id=reservation_id,
++                      roasted_lot_id=row["roasted_lot_id"], operation_id=payload.commandId, note="取消预留")
++            row = _reservation_row(conn, reservation_id)
++            lot_row = conn.execute("SELECT * FROM roasted_lots WHERE id = ?", (row["roasted_lot_id"],)).fetchone()
++            result = {
++                "reservation": reservation_dict(row),
++                "roastedLot": inventory.roasted_lot_dict(conn, lot_row),
++                "commandId": payload.commandId,
++            }
++            idempotency.save(conn, payload.commandId, "POST /api/v1/reservations/cancel", body, 200, result)
++            conn.execute("COMMIT")
++            return result
++        except BaseException:
++            _rollback(conn)
++            raise
+     finally:
+         conn.close()
+diff --git a/api/app/roasts.py b/api/app/roasts.py
+index 0aa8a87..977b787 100644
+--- a/api/app/roasts.py
++++ b/api/app/roasts.py
+@@ -1,13 +1,18 @@
+ import os
+-import time
+-import uuid
++from . import idempotency, inventory, units
+ from .db import connect
+ from .errors import ApiError
+-from . import inventory, units
+ from .ledger import add_entry
+ from .timeutil import business_date, now_iso
+ 
+ 
++def _rollback(conn) -> None:
++    try:
++        conn.execute("ROLLBACK")
++    except Exception:
++        pass
++
++
+ def _roast_row(conn, roast_id: int):
+     row = conn.execute("SELECT * FROM roasts WHERE id = ?", (roast_id,)).fetchone()
+     if row is None:
+@@ -69,49 +74,66 @@ def get_roast_detail(conn, roast_id: int) -> dict:
+ def complete_roast(roast_id: int, payload) -> dict:
+     conn = connect()
+     try:
+-        row = _roast_row(conn, roast_id)
+-        green = inventory.get_green_lot_row(conn, row["green_lot_id"])
+-        time.sleep(0.02)
+-        input_kg = payload.greenInputKg if payload.greenInputKg is not None else row["planned_kg"]
+-        input_grams = units.kg_to_grams(input_kg)
+-        output_grams = units.kg_to_grams(payload.outputKg)
+-        now = now_iso()
+-        bdate = business_date(now)
+-        completed_by = payload.completedBy or "值班员"
+-        operation = "OP-" + uuid.uuid4().hex[:12]
+-        # write 1: roast state
+-        conn.execute(
+-            "UPDATE roasts SET status = 'COMPLETED', green_input_kg = ?, green_input_grams = ?, "
+-            "output_kg = ?, output_grams = ?, completed_at = ?, completed_by = ?, command_id = ?, "
+-            "version = version + 1 WHERE id = ?",
+-            (input_kg, input_grams, payload.outputKg, output_grams, now, completed_by, payload.commandId, roast_id),
+-        )
+-        # write 2: green deduction and new roasted lot
+-        conn.execute("UPDATE green_lots SET consumed_grams = consumed_grams + ? WHERE id = ?", (input_grams, row["green_lot_id"]))
+-        seq = int(conn.execute("SELECT COUNT(*) AS n FROM roasted_lots WHERE roast_id = ?", (roast_id,)).fetchone()["n"]) + 1
+-        lot_code = "RL-%04d-%d" % (roast_id, seq)
+-        cur = conn.execute(
+-            "INSERT INTO roasted_lots(code, roast_id, bean, grams_in, shipped_grams, adjust_grams, status, created_at) "
+-            "VALUES (?,?,?,?,0,0,'ACTIVE',?)",
+-            (lot_code, roast_id, green["bean"], output_grams, now),
+-        )
+-        lot_id = cur.lastrowid
+-        if os.environ.get("SHANFAN_FAULT") == "complete-ledger":
+-            raise RuntimeError("injected fault before ledger write")
+-        # write 3: ledger entries
+-        e1 = add_entry(conn, entry_type="ROAST_CONSUME", account="GREEN", qty_grams=-input_grams,
+-                       qty_kg=units.normalize_kg(input_kg), occurred_at=now, business_date=bdate,
+-                       green_lot_id=row["green_lot_id"], roast_id=roast_id, operation_id=operation, note="完工耗用生豆")
+-        e2 = add_entry(conn, entry_type="ROAST_OUTPUT", account="ROASTED", qty_grams=output_grams,
+-                       qty_kg=units.normalize_kg(payload.outputKg), occurred_at=now, business_date=bdate,
+-                       roasted_lot_id=lot_id, roast_id=roast_id, operation_id=operation, note="完工入账熟豆")
+-        lot_row = conn.execute("SELECT * FROM roasted_lots WHERE id = ?", (lot_id,)).fetchone()
+-        return {
+-            "roast": roast_dict(conn, _roast_row(conn, roast_id)),
+-            "roastedLot": inventory.roasted_lot_dict(conn, lot_row),
+-            "ledgerEntries": [e1, e2],
+-            "commandId": payload.commandId,
+-        }
++        conn.execute("BEGIN IMMEDIATE")
++        try:
++            row = _roast_row(conn, roast_id)
++            green = inventory.get_green_lot_row(conn, row["green_lot_id"])
++            input_raw = payload.greenInputKg if payload.greenInputKg is not None else row["planned_kg"]
++            completed_by = payload.completedBy or "值班员"
++            try:
++                input_norm = units.normalize_kg(input_raw)
++                input_grams = units.kg_to_grams(input_norm)
++                output_norm = units.normalize_kg(payload.outputKg)
++                output_grams = units.kg_to_grams(output_norm)
++            except ValueError as exc:
++                raise ApiError(422, "INVALID_KG", str(exc))
++            body = {"roastId": roast_id, "greenInputKg": input_norm, "outputKg": output_norm, "completedBy": completed_by}
++            receipt = idempotency.lookup(conn, payload.commandId, "POST /api/v1/roasts/complete", body)
++            if receipt is not None:
++                conn.execute("COMMIT")
++                return receipt
++            if row["status"] != "ROASTING":
++                raise ApiError(409, "INVALID_STATE", "只有烘焙中的批次可以完成")
++            available_green = int(green["received_grams"]) + int(green["adjust_grams"]) - int(green["consumed_grams"])
++            if input_grams > available_green:
++                raise ApiError(409, "INSUFFICIENT_GREEN", "生豆可用量不足", availableGrams=available_green)
++            if output_grams > input_grams:
++                raise ApiError(422, "OUTPUT_EXCEEDS_INPUT", "产出不得高于生豆投入", inputGrams=input_grams, outputGrams=output_grams)
++            now = now_iso()
++            bdate = business_date(now)
++            conn.execute(
++                "UPDATE roasts SET status = 'COMPLETED', green_input_kg = ?, green_input_grams = ?, output_kg = ?, "
++                "output_grams = ?, completed_at = ?, completed_by = ?, command_id = ?, version = version + 1 WHERE id = ?",
++                (input_norm, input_grams, output_norm, output_grams, now, completed_by, payload.commandId, roast_id),
++            )
++            conn.execute("UPDATE green_lots SET consumed_grams = consumed_grams + ? WHERE id = ?", (input_grams, row["green_lot_id"]))
++            seq = int(conn.execute("SELECT COUNT(*) AS n FROM roasted_lots WHERE roast_id = ?", (roast_id,)).fetchone()["n"]) + 1
++            lot_code = "RL-%04d-%d" % (roast_id, seq)
++            cur = conn.execute(
++                "INSERT INTO roasted_lots(code, roast_id, bean, grams_in, shipped_grams, adjust_grams, status, created_at) VALUES (?,?,?,?,0,0,'ACTIVE',?)",
++                (lot_code, roast_id, green["bean"], output_grams, now),
++            )
++            lot_id = int(cur.lastrowid)
++            if os.environ.get("SHANFAN_FAULT") == "complete-ledger":
++                raise RuntimeError("injected fault before ledger write")
++            e1 = add_entry(conn, entry_type="ROAST_CONSUME", account="GREEN", qty_grams=-input_grams, qty_kg=input_norm,
++                           occurred_at=now, business_date=bdate, green_lot_id=row["green_lot_id"], roast_id=roast_id,
++                           operation_id=payload.commandId, note="完工耗用生豆")
++            e2 = add_entry(conn, entry_type="ROAST_OUTPUT", account="ROASTED", qty_grams=output_grams, qty_kg=output_norm,
++                           occurred_at=now, business_date=bdate, roasted_lot_id=lot_id, roast_id=roast_id,
++                           operation_id=payload.commandId, note="完工入账熟豆")
++            result = {
++                "roast": roast_dict(conn, _roast_row(conn, roast_id)),
++                "roastedLot": inventory.roasted_lot_dict(conn, conn.execute("SELECT * FROM roasted_lots WHERE id = ?", (lot_id,)).fetchone()),
++                "ledgerEntries": [e1, e2],
++                "commandId": payload.commandId,
++            }
++            idempotency.save(conn, payload.commandId, "POST /api/v1/roasts/complete", body, 200, result)
++            conn.execute("COMMIT")
++            return result
++        except BaseException:
++            _rollback(conn)
++            raise
+     finally:
+         conn.close()
+ 
+@@ -119,32 +141,41 @@ def complete_roast(roast_id: int, payload) -> dict:
+ def void_roast(roast_id: int, payload) -> dict:
+     conn = connect()
+     try:
+-        row = _roast_row(conn, roast_id)
+-        if row["status"] != "COMPLETED":
+-            raise ApiError(409, "INVALID_STATE", "只有已完成批次可以作废")
+-        lots = conn.execute("SELECT * FROM roasted_lots WHERE roast_id = ? AND status = 'ACTIVE' ORDER BY id", (roast_id,)).fetchall()
+-        for lot in lots:
+-            active = int(conn.execute("SELECT COUNT(*) AS c FROM reservations WHERE roasted_lot_id = ? AND status = 'ACTIVE'", (lot["id"],)).fetchone()["c"])
+-            if active:
+-                raise ApiError(409, "RESERVATIONS_ACTIVE", "该批次仍有有效预留，不能作废", roastedLotId=lot["id"], activeReservations=active)
+-        now = now_iso()
+-        bdate = business_date(now)
+-        input_grams = int(row["green_input_grams"] or 0)
+-        conn.execute("UPDATE roasts SET status = 'VOIDED', version = version + 1 WHERE id = ?", (roast_id,))
+-        conn.execute("UPDATE roasted_lots SET status = 'VOIDED' WHERE roast_id = ? AND status = 'ACTIVE'", (roast_id,))
+-        conn.execute("UPDATE green_lots SET consumed_grams = consumed_grams - ? WHERE id = ?", (input_grams, row["green_lot_id"]))
+-        entries = [add_entry(conn, entry_type="VOID_GREEN_RESTORE", account="GREEN", qty_grams=input_grams,
+-                             qty_kg=row["green_input_kg"], occurred_at=now, business_date=bdate,
+-                             green_lot_id=row["green_lot_id"], roast_id=roast_id, operation_id=payload.commandId, note="作废冲回生豆")]
+-        for lot in lots:
+-            entries.append(add_entry(conn, entry_type="VOID_ROAST_OUTPUT", account="ROASTED", qty_grams=-int(lot["grams_in"]),
+-                                     qty_kg=row["output_kg"], occurred_at=now, business_date=bdate,
+-                                     roasted_lot_id=lot["id"], roast_id=roast_id, operation_id=payload.commandId, note="作废冲回熟豆"))
+-        return {
+-            "roast": roast_dict(conn, _roast_row(conn, roast_id)),
+-            "ledgerEntries": entries,
+-            "commandId": payload.commandId,
+-        }
++        conn.execute("BEGIN IMMEDIATE")
++        try:
++            body = {"roastId": roast_id, "reason": payload.reason or ""}
++            receipt = idempotency.lookup(conn, payload.commandId, "POST /api/v1/roasts/void", body)
++            if receipt is not None:
++                conn.execute("COMMIT")
++                return receipt
++            row = _roast_row(conn, roast_id)
++            if row["status"] != "COMPLETED":
++                raise ApiError(409, "INVALID_STATE", "只有已完成批次可以作废")
++            lots = conn.execute("SELECT * FROM roasted_lots WHERE roast_id = ? AND status = 'ACTIVE' ORDER BY id", (roast_id,)).fetchall()
++            for lot in lots:
++                active = int(conn.execute("SELECT COUNT(*) AS c FROM reservations WHERE roasted_lot_id = ? AND status = 'ACTIVE'", (lot["id"],)).fetchone()["c"])
++                if active:
++                    raise ApiError(409, "RESERVATIONS_ACTIVE", "该批次仍有有效预留，不能作废", roastedLotId=lot["id"], activeReservations=active)
++            now = now_iso()
++            bdate = business_date(now)
++            input_grams = int(row["green_input_grams"] or 0)
++            conn.execute("UPDATE roasts SET status = 'VOIDED', version = version + 1 WHERE id = ?", (roast_id,))
++            conn.execute("UPDATE roasted_lots SET status = 'VOIDED' WHERE roast_id = ? AND status = 'ACTIVE'", (roast_id,))
++            conn.execute("UPDATE green_lots SET consumed_grams = consumed_grams - ? WHERE id = ?", (input_grams, row["green_lot_id"]))
++            entries = [add_entry(conn, entry_type="VOID_GREEN_RESTORE", account="GREEN", qty_grams=input_grams,
++                                 qty_kg=row["green_input_kg"], occurred_at=now, business_date=bdate,
++                                 green_lot_id=row["green_lot_id"], roast_id=roast_id, operation_id=payload.commandId, note="作废冲回生豆")]
++            for lot in lots:
++                entries.append(add_entry(conn, entry_type="VOID_ROAST_OUTPUT", account="ROASTED", qty_grams=-int(lot["grams_in"]),
++                                         qty_kg=row["output_kg"], occurred_at=now, business_date=bdate,
++                                         roasted_lot_id=lot["id"], roast_id=roast_id, operation_id=payload.commandId, note="作废冲回熟豆"))
++            result = {"roast": roast_dict(conn, _roast_row(conn, roast_id)), "ledgerEntries": entries, "commandId": payload.commandId}
++            idempotency.save(conn, payload.commandId, "POST /api/v1/roasts/void", body, 200, result)
++            conn.execute("COMMIT")
++            return result
++        except BaseException:
++            _rollback(conn)
++            raise
+     finally:
+         conn.close()
+ 
+@@ -152,15 +183,28 @@ def void_roast(roast_id: int, payload) -> dict:
+ def reopen_roast(roast_id: int, payload) -> dict:
+     conn = connect()
+     try:
+-        row = _roast_row(conn, roast_id)
+-        if row["status"] != "VOIDED":
+-            raise ApiError(409, "INVALID_STATE", "只有已作废批次可以重开")
+-        conn.execute(
+-            "UPDATE roasts SET status = 'ROASTING', green_input_kg = NULL, green_input_grams = NULL, "
+-            "output_kg = NULL, output_grams = NULL, completed_at = NULL, completed_by = NULL, "
+-            "command_id = NULL, version = version + 1 WHERE id = ?",
+-            (roast_id,),
+-        )
+-        return {"roast": roast_dict(conn, _roast_row(conn, roast_id)), "commandId": payload.commandId}
++        conn.execute("BEGIN IMMEDIATE")
++        try:
++            body = {"roastId": roast_id}
++            receipt = idempotency.lookup(conn, payload.commandId, "POST /api/v1/roasts/reopen", body)
++            if receipt is not None:
++                conn.execute("COMMIT")
++                return receipt
++            row = _roast_row(conn, roast_id)
++            if row["status"] != "VOIDED":
++                raise ApiError(409, "INVALID_STATE", "只有已作废批次可以重开")
++            conn.execute(
++                "UPDATE roasts SET status = 'ROASTING', green_input_kg = NULL, green_input_grams = NULL, "
++                "output_kg = NULL, output_grams = NULL, completed_at = NULL, completed_by = NULL, "
++                "command_id = NULL, version = version + 1 WHERE id = ?",
++                (roast_id,),
++            )
++            result = {"roast": roast_dict(conn, _roast_row(conn, roast_id)), "commandId": payload.commandId}
++            idempotency.save(conn, payload.commandId, "POST /api/v1/roasts/reopen", body, 200, result)
++            conn.execute("COMMIT")
++            return result
++        except BaseException:
++            _rollback(conn)
++            raise
+     finally:
+         conn.close()
+diff --git a/api/app/schemas.py b/api/app/schemas.py
+index af26380..4abbe4e 100644
+--- a/api/app/schemas.py
++++ b/api/app/schemas.py
+@@ -3,34 +3,34 @@ from pydantic import BaseModel, Field
+ 
+ 
+ class CompleteIn(BaseModel):
+-    commandId: Optional[str] = Field(default=None, max_length=128)
++    commandId: str = Field(min_length=1, max_length=128)
+     outputKg: str = Field(min_length=1, max_length=32)
+     greenInputKg: Optional[str] = Field(default=None, max_length=32)
+     completedBy: Optional[str] = Field(default=None, max_length=64)
+ 
+ 
+ class VoidIn(BaseModel):
+-    commandId: Optional[str] = Field(default=None, max_length=128)
++    commandId: str = Field(min_length=1, max_length=128)
+     reason: Optional[str] = Field(default=None, max_length=200)
+ 
+ 
+ class ReopenIn(BaseModel):
+-    commandId: Optional[str] = Field(default=None, max_length=128)
++    commandId: str = Field(min_length=1, max_length=128)
+ 
+ 
+ class ReservationIn(BaseModel):
+-    commandId: Optional[str] = Field(default=None, max_length=128)
++    commandId: str = Field(min_length=1, max_length=128)
+     roastedLotId: int
+     qtyGrams: int = Field(gt=0, le=1000000)
+     orderNo: str = Field(min_length=1, max_length=64)
+ 
+ 
+ class CancelIn(BaseModel):
+-    commandId: Optional[str] = Field(default=None, max_length=128)
++    commandId: str = Field(min_length=1, max_length=128)
+ 
+ 
+ class CountIn(BaseModel):
+-    commandId: Optional[str] = Field(default=None, max_length=128)
++    commandId: str = Field(min_length=1, max_length=128)
+     scope: Literal["GREEN", "ROASTED"]
+     targetId: int
+     countedGrams: int = Field(ge=0, le=100000000)
+diff --git a/api/app/timeutil.py b/api/app/timeutil.py
+index 07642e5..da4d58d 100644
+--- a/api/app/timeutil.py
++++ b/api/app/timeutil.py
+@@ -26,9 +26,24 @@ def now_iso() -> str:
+ 
+ 
+ def business_date(value) -> str:
+-    if isinstance(value, str):
+-        return value[:10]
+-    return iso(value)[:10]
++    dt = parse_iso(value) if isinstance(value, str) else value
++    return dt.astimezone(SHANGHAI).strftime("%Y-%m-%d")
++
++
++def day_bounds_utc(day: str):
++    start = datetime.strptime(day, "%Y-%m-%d").replace(tzinfo=SHANGHAI)
++    end = start + timedelta(days=1)
++    return iso(start), iso(end)
++
++
++def month_bounds_utc(month: str):
++    year, mon = [int(x) for x in month.split("-")]
++    start = datetime(year, mon, 1, tzinfo=SHANGHAI)
++    if mon == 12:
++        end = datetime(year + 1, 1, 1, tzinfo=SHANGHAI)
++    else:
++        end = datetime(year, mon + 1, 1, tzinfo=SHANGHAI)
++    return iso(start), iso(end)
+ 
+ 
+ def month_days(month: str) -> list:
+diff --git a/api/app/units.py b/api/app/units.py
+index 07ef6f3..5b7d39c 100644
+--- a/api/app/units.py
++++ b/api/app/units.py
+@@ -1,10 +1,26 @@
++from decimal import Decimal, InvalidOperation
++
++
++def _dec(kg: str) -> Decimal:
++    try:
++        value = Decimal(str(kg).strip())
++    except (InvalidOperation, ValueError):
++        raise ValueError("不是合法的千克数")
++    if not value.is_finite() or value <= 0:
++        raise ValueError("千克数必须为正数")
++    grams = value * 1000
++    if grams != grams.to_integral_value():
++        raise ValueError("千克数最多三位小数")
++    return value
++
++
+ def kg_to_grams(kg: str) -> int:
+-    return int(float(kg) * 1000)
++    return int(_dec(kg) * 1000)
+ 
+ 
+ def normalize_kg(kg: str) -> str:
+-    return kg
++    return format(_dec(kg).quantize(Decimal("0.001")), "f")
+ 
+ 
+ def grams_to_kg(grams: int) -> str:
+-    return "%.3f" % (grams / 1000.0)
++    return format((Decimal(grams) / Decimal(1000)).quantize(Decimal("0.001")), "f")
+diff --git a/web/src/cache.ts b/web/src/cache.ts
+index ae42269..b46cd53 100644
+--- a/web/src/cache.ts
++++ b/web/src/cache.ts
+@@ -14,7 +14,10 @@ function notify() {
+ }
+ 
+ export function invalidate(_prefixes: string[]) {
+-  // 旧实现：写成功后的缓存失效没有接入，列表 / 详情 / 弹窗继续读旧值
++  // 写操作成功后清空读缓存，列表 / 详情 / 弹窗 / 日报都从权威接口重新拉取
++  if (entries.size === 0) return;
++  entries.clear();
++  notify();
+ }
+ 
+ export function refresh(key: string) {
+diff --git a/web/src/components/CompleteRoastDialog.tsx b/web/src/components/CompleteRoastDialog.tsx
+index ec6b87b..02ea11f 100644
+--- a/web/src/components/CompleteRoastDialog.tsx
++++ b/web/src/components/CompleteRoastDialog.tsx
+@@ -1,5 +1,6 @@
+-import { useState } from "react";
++import { useRef, useState } from "react";
+ import { apiPost, ApiError } from "../api";
++import { invalidate } from "../cache";
+ import { newCommandId } from "../ids";
+ import type { Roast } from "../types";
+ 
+@@ -8,23 +9,36 @@ export function CompleteRoastDialog(props: { roast: Roast; onClose: () => void }
+   const [completedBy, setCompletedBy] = useState("");
+   const [error, setError] = useState("");
+   const [submitting, setSubmitting] = useState(false);
++  const inflight = useRef(false);
++  const commandRef = useRef("");
++  const bodyRef = useRef("");
+ 
+   function submit() {
+-    const commandId = newCommandId();
+-    setError("");
++    if (inflight.current) return;
++    const operator = completedBy || "值班员";
++    const bodyKey = JSON.stringify({ outputKg: outputKg, completedBy: operator });
++    if (!commandRef.current || bodyRef.current !== bodyKey) {
++      commandRef.current = newCommandId();
++      bodyRef.current = bodyKey;
++    }
++    inflight.current = true;
+     setSubmitting(true);
++    setError("");
+     apiPost("/roasts/" + props.roast.id + "/complete", {
+-      commandId: commandId,
++      commandId: commandRef.current,
+       outputKg: outputKg,
+-      completedBy: completedBy || "值班员",
++      completedBy: operator,
+     })
+       .then(function () {
+-        setSubmitting(false);
++        invalidate(["roasts", "roast", "roasted", "roasted-lot", "reports", "green-lots", "ledger", "reservations"]);
+         props.onClose();
+       })
+       .catch(function (err) {
+-        setSubmitting(false);
+         setError(err instanceof ApiError ? err.code + ": " + err.message : "网络异常，可重试");
++      })
++      .finally(function () {
++        inflight.current = false;
++        setSubmitting(false);
+       });
+   }
+ 
+@@ -38,9 +52,9 @@ export function CompleteRoastDialog(props: { roast: Roast; onClose: () => void }
+         {error ? <div className="error" data-testid="complete-error">{error}</div> : null}
+         <div className="actions">
+           <button data-testid="complete-cancel" onClick={props.onClose}>取消</button>
+-          <button data-testid="complete-confirm" onClick={submit} disabled={submitting}>确认完工</button>
++          <button data-testid="complete-confirm" onClick={submit} disabled={submitting}>{submitting ? "提交中" : "确认完工"}</button>
+         </div>
+       </div>
+     </div>
+   );
+-}
+\ No newline at end of file
++}
+diff --git a/web/src/components/ReserveDialog.tsx b/web/src/components/ReserveDialog.tsx
+index c061d7f..43a81a4 100644
+--- a/web/src/components/ReserveDialog.tsx
++++ b/web/src/components/ReserveDialog.tsx
+@@ -1,5 +1,6 @@
+-import { useState } from "react";
++import { useRef, useState } from "react";
+ import { apiPost, ApiError } from "../api";
++import { invalidate } from "../cache";
+ import { newCommandId } from "../ids";
+ import type { RoastedLot } from "../types";
+ 
+@@ -8,24 +9,40 @@ export function ReserveDialog(props: { lot: RoastedLot; onClose: () => void }) {
+   const [qty, setQty] = useState("300");
+   const [error, setError] = useState("");
+   const [submitting, setSubmitting] = useState(false);
++  const inflight = useRef(false);
++  const commandRef = useRef("");
++  const bodyRef = useRef("");
+ 
+   function submit() {
+-    const commandId = newCommandId();
+-    setError("");
++    if (inflight.current) return;
++    const qtyNumber = Number(qty);
++    const bodyKey = JSON.stringify({ roastedLotId: props.lot.id, qtyGrams: qtyNumber, orderNo: orderNo });
++    if (!commandRef.current || bodyRef.current !== bodyKey) {
++      commandRef.current = newCommandId();
++      bodyRef.current = bodyKey;
++    }
++    inflight.current = true;
+     setSubmitting(true);
++    setError("");
+     apiPost("/reservations", {
+-      commandId: commandId,
++      commandId: commandRef.current,
+       roastedLotId: props.lot.id,
+-      qtyGrams: Number(qty),
++      qtyGrams: qtyNumber,
+       orderNo: orderNo,
+     })
+       .then(function () {
+-        setSubmitting(false);
++        invalidate(["roasts", "roast", "roasted", "roasted-lot", "reports", "green-lots", "ledger", "reservations"]);
+         props.onClose();
+       })
+       .catch(function (err) {
+-        setSubmitting(false);
+         setError(err instanceof ApiError ? err.code + ": " + err.message : "网络异常，可重试");
++        if (err instanceof ApiError && err.status === 409) {
++          invalidate(["roasted", "roasted-lot", "reservations"]);
++        }
++      })
++      .finally(function () {
++        inflight.current = false;
++        setSubmitting(false);
+       });
+   }
+ 
+@@ -39,7 +56,7 @@ export function ReserveDialog(props: { lot: RoastedLot; onClose: () => void }) {
+         {error ? <div className="error" data-testid="reserve-error">{error}</div> : null}
+         <div className="actions">
+           <button data-testid="reserve-cancel" onClick={props.onClose}>取消</button>
+-          <button data-testid="reserve-confirm" onClick={submit} disabled={submitting}>确认预留</button>
++          <button data-testid="reserve-confirm" onClick={submit} disabled={submitting}>{submitting ? "提交中" : "确认预留"}</button>
+         </div>
+       </div>
+     </div>
+diff --git a/web/src/pages/RoastedDetailPage.tsx b/web/src/pages/RoastedDetailPage.tsx
+index 7e9ebcd..89de937 100644
+--- a/web/src/pages/RoastedDetailPage.tsx
++++ b/web/src/pages/RoastedDetailPage.tsx
+@@ -1,19 +1,25 @@
+-import { useState } from "react";
++import { useEffect, useRef, useState } from "react";
+ import { Link, useParams } from "react-router-dom";
+ import { apiGet } from "../api";
+ import { useResource } from "../cache";
+-import type { RoastedLotDetail } from "../types";
++import type { RoastedLot, RoastedLotDetail } from "../types";
+ import { ReserveDialog } from "../components/ReserveDialog";
+ 
+ export function RoastedDetailPage() {
+   const params = useParams();
+   const id = params.id || "";
+   const res = useResource<RoastedLotDetail>("roasted-lot:" + id, function () { return apiGet<RoastedLotDetail>("/roasted-lots/" + id); });
++  const lastData = useRef<RoastedLotDetail | null>(null);
++  if (res.data) lastData.current = res.data;
+   const [show, setShow] = useState(false);
+-  if (res.error) return <div className="error">加载失败：{res.error}</div>;
+-  if (!res.data) return <div className="muted">加载中…</div>;
+-  const d = res.data;
+-  const lot = d.roastedLot;
++  const [dialogLot, setDialogLot] = useState<RoastedLot | null>(null);
++  const d = res.data || lastData.current;
++  const lot = d ? d.roastedLot : null;
++  useEffect(function () {
++    if (show && lot) setDialogLot(lot);
++  }, [res.data, show]);
++  if (res.error && !d) return <div className="error">加载失败：{res.error}</div>;
++  if (!d || !lot) return <div className="muted">加载中…</div>;
+   return (
+     <section>
+       <div className="page-head">
+@@ -26,7 +32,7 @@ export function RoastedDetailPage() {
+         <div className="card"><span>已预留</span><strong data-testid="detail-reserved">{lot.reservedGrams} g</strong></div>
+         <div className="card"><span>可售</span><strong data-testid="detail-available">{lot.availableGrams} g</strong></div>
+       </div>
+-      {lot.status === "ACTIVE" ? <button data-testid="open-reserve-detail" className="primary" onClick={function () { setShow(true); }}>预留</button> : null}
++      {lot.status === "ACTIVE" ? <button data-testid="open-reserve-detail" className="primary" onClick={function () { setShow(true); setDialogLot(lot); }}>预留</button> : null}
+       <h2>预留记录</h2>
+       <table className="table">
+         <thead><tr><th>订单</th><th>克数</th><th>状态</th><th>创建时间</th></tr></thead>
+@@ -36,7 +42,7 @@ export function RoastedDetailPage() {
+           })}
+         </tbody>
+       </table>
+-      {show ? <ReserveDialog lot={lot} onClose={function () { setShow(false); }} /> : null}
++      {show && dialogLot ? <ReserveDialog lot={dialogLot} onClose={function () { setShow(false); setDialogLot(null); }} /> : null}
+     </section>
+   );
+ }
+diff --git a/web/src/pages/RoastedPage.tsx b/web/src/pages/RoastedPage.tsx
+index 907a747..d2c83f8 100644
+--- a/web/src/pages/RoastedPage.tsx
++++ b/web/src/pages/RoastedPage.tsx
+@@ -1,4 +1,4 @@
+-import { useState } from "react";
++import { useEffect, useState } from "react";
+ import { Link } from "react-router-dom";
+ import { apiGet } from "../api";
+ import { useResource } from "../cache";
+@@ -7,9 +7,15 @@ import { ReserveDialog } from "../components/ReserveDialog";
+ 
+ export function RoastedPage() {
+   const [reserveId, setReserveId] = useState<number | null>(null);
++  const [dialogLot, setDialogLot] = useState<RoastedLot | null>(null);
+   const res = useResource<RoastedLotPage>("roasted:ACTIVE", function () { return apiGet<RoastedLotPage>("/roasted-lots?limit=200&status=ACTIVE"); });
+   const items = res.data ? res.data.items : [];
+-  const dialogLot: RoastedLot | null = reserveId === null ? null : (items.filter(function (lot) { return lot.id === reserveId; })[0] || null);
++  useEffect(function () {
++    if (reserveId !== null) {
++      const fresh = items.filter(function (lot) { return lot.id === reserveId; })[0];
++      if (fresh) setDialogLot(fresh);
++    }
++  }, [res.data, reserveId]);
+   return (
+     <section>
+       <div className="page-head"><h1>熟豆库存</h1><span className="muted">有效预留会占用可售量</span></div>
+@@ -26,13 +32,13 @@ export function RoastedPage() {
+                 <td>{lot.gramsIn} g</td>
+                 <td data-testid={"roasted-reserved-" + lot.id}>{lot.reservedGrams} g</td>
+                 <td data-testid={"roasted-available-" + lot.id}>{lot.availableGrams} g</td>
+-                <td><button data-testid={"open-reserve-" + lot.id} className="primary" onClick={function () { setReserveId(lot.id); }}>预留</button></td>
++                <td><button data-testid={"open-reserve-" + lot.id} className="primary" onClick={function () { setReserveId(lot.id); setDialogLot(lot); }}>预留</button></td>
+               </tr>
+             );
+           })}
+         </tbody>
+       </table>
+-      {dialogLot ? <ReserveDialog lot={dialogLot} onClose={function () { setReserveId(null); }} /> : null}
++      {dialogLot ? <ReserveDialog lot={dialogLot} onClose={function () { setReserveId(null); setDialogLot(null); }} /> : null}
+     </section>
+   );
+ }

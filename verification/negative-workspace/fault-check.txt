@@ -1,0 +1,3 @@
+SHANFAN_FAULT=complete-ledger：完工在写总账前抛错，检查无部分写入
+faulted complete -> HTTP 500
+HTTP=500 before_status=ROASTING after_status=COMPLETED before_green=3450 after_green=3160 lots_after=1 ledger_before=5452 ledger_after=5452

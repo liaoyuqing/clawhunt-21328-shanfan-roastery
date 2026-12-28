@@ -1,0 +1,28 @@
+AC | state_item | expected | actual | evidence
+AC3 | ���� LG-0001 ǧ��ת�� | 870 | 869 | verification/sf-neg-ws/pytest-api.log | MISMATCH
+AC3 | ���� LG-0002 ǧ��ת�� | -870 | -869 | verification/sf-neg-ws/pytest-api.log | MISMATCH
+AC3 | ���� LG-0003 ǧ��ת�� | 580 | 579 | verification/sf-neg-ws/pytest-api.log | MISMATCH
+AC3 | ���� LG-0004 ǧ��ת�� | 290 | 289 | verification/sf-neg-ws/pytest-api.log | MISMATCH
+AC3 | ���� LG-0002 Ӫҵ�գ��Ϻ��� | 2026-01-01 | 2025-12-31 | verification/sf-neg-ws/pytest-api.log | MISMATCH
+AC3 | ���� LG-0004 Ӫҵ�գ��Ϻ� 23:59�� | 2025-12-31 | 2025-12-31 | verification/sf-neg-ws/pytest-api.log
+AC3 | ���� LG-0005 Ӫҵ�գ��Ϻ� 00:00�� | 2026-01-01 | 2025-12-31 | verification/sf-neg-ws/pytest-api.log | MISMATCH
+AC3 | ������ GL-LEG-001 ������ | 870 | 869 | verification/sf-neg-ws/pytest-api.log | MISMATCH
+AC3 | ������ GL-LEG-002 ������ | 290 | 289 | verification/sf-neg-ws/pytest-api.log | MISMATCH
+AC3 | ������ GL-LEG-001 ���ÿ��� | 0 | 0 | verification/sf-neg-ws/pytest-api.log
+AC3 | ��ʷ���� R-LEG-001 �������˿��� | 580 | 579 | verification/sf-neg-ws/pytest-api.log | MISMATCH
+AC3 | ��ʷ���� R-LEG-001 ���ʱ�䱣�� | 2025-12-31T16:30:00Z | 2025-12-31T16:30:00Z | verification/sf-neg-ws/pytest-api.log
+AC3 | ��ʷ�춹�� RL-LEG-001-1 ���˿��� | 580 | 579 | verification/sf-neg-ws/pytest-api.log | MISMATCH
+AC3 | �ձ� 2026-02-28 completedCount | 1 | 2 | verification/sf-neg-ws/pytest-api.log | MISMATCH
+AC3 | �ձ� 2026-03-01 completedCount | 1 | 0 | verification/sf-neg-ws/pytest-api.log | MISMATCH
+AC3 | �ձ� 2026-02-28 greenInputGrams | 700 | 1300 | verification/sf-neg-ws/pytest-api.log | MISMATCH
+AC3 | �ձ� 2026-03-01 greenInputGrams | 600 | 0 | verification/sf-neg-ws/pytest-api.log | MISMATCH
+AC3 | �ձ� 2026-02-28 outputGrams | 455 | 845 | verification/sf-neg-ws/pytest-api.log | MISMATCH
+AC3 | �ձ� 2026-03-01 outputGrams | 390 | 0 | verification/sf-neg-ws/pytest-api.log | MISMATCH
+AC3 | �ձ� 2026-01-01 completedCount | 1 | 0 | verification/sf-neg-ws/pytest-api.log | MISMATCH
+AC3 | �ձ� 2026-01-01 greenInputGrams | 870 | 0 | verification/sf-neg-ws/pytest-api.log | MISMATCH
+AC3 | �ձ� 2026-01-01 outputGrams | 580 | 0 | verification/sf-neg-ws/pytest-api.log | MISMATCH
+AC3 | �ձ� 2026-01-01 reservedGrams | 200 | 200 | verification/sf-neg-ws/pytest-api.log
+AC3 | �ձ� 2025-12-31 completedCount | 0 | 1 | verification/sf-neg-ws/pytest-api.log | MISMATCH
+AC3 | ������ˮ���������� 5400 | >=5400 | 5499 | verification/sf-neg-ws/pytest-api.log
+AC3 | ORDER ������������ЧԤ���ϼ� | 15450 | 15450 | verification/sf-neg-ws/pytest-api.log
+RESULT: FAIL (mismatch=20)

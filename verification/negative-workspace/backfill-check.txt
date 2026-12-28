@@ -1,0 +1,4 @@
+修复前历史错值 → POST /api/v1/maintenance/backfill → 复读 → 二次调用幂等
+raw LG-0002: qtyGrams=-869 businessDate=2025-12-31
+raw LG-0005: businessDate=2025-12-31
+POST /maintenance/backfill -> 404 {"detail": "Not Found"}

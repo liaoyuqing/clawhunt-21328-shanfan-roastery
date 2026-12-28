@@ -1,0 +1,12 @@
+{
+  "name": "shanfan-verifier-ui",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "test": "node run_ui.mjs"
+  },
+  "dependencies": {
+    "playwright": "1.66.0"
+  }
+}

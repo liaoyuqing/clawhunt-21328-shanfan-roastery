@@ -1,0 +1,4 @@
+AC | state_item | expected | actual | evidence
+AC1 | task/workspace/solution/verifier/provenance 齐全 | 齐全 | 待本轮验证写入 | verification/round2-proposal/ac1-package.txt
+AC3 | 历史流水克数与上海营业日回填 | 见各字段 | 待本轮验证写入 | verification/round2-proposal/pytest-api.log
+AC4 | 旧作废/重开/盘点回归 | 全部通过 | 待本轮验证写入 | verification/round2-proposal/pytest-api.log

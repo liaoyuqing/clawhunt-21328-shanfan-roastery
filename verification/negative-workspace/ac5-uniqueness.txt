@@ -1,0 +1,15 @@
+[AC5] own fingerprint size: 20
+[AC5] pid=2601 ZERO-OVERLAP
+[AC5] pid=2872 ZERO-OVERLAP
+[AC5] pid=3313 ZERO-OVERLAP
+[AC5] pid=8292 ZERO-OVERLAP
+[AC5] pid=2647 ZERO-OVERLAP
+[AC5] pid=2891 ZERO-OVERLAP
+[AC5] pid=3097 ZERO-OVERLAP
+[AC5] pid=3159 ZERO-OVERLAP
+[AC5] prior-topic keyword hits in task/workspace/solution/provenance: 0
+[AC5] LICENSE-OK provenance/LICENSE-MIT.txt
+[AC5] LICENSE-OK provenance/LICENSE-CC-BY-4.0.txt
+[AC5] LICENSE-OK provenance/LICENSE-OFL-1.1.txt
+[AC5] files.csv rows=129 expected=120 missing=0
+[AC5] RESULT: PASS

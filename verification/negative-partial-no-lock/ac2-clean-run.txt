@@ -1,0 +1,47 @@
+山矾烘焙所 21328 · 干净环境安装 / 构建 / 测试记录
+
+=== venv-create-target ===
+command: venv-create-target
+exit: 0  seconds: 17.3
+
+=== pip-install-api ===
+command: pip-install-api
+exit: 0  seconds: 35.5
+
+=== pip-install-verifier ===
+command: pip-install-verifier
+exit: 0  seconds: 3.1
+
+=== npm-ci-web ===
+command: npm-ci-web
+exit: 0  seconds: 14.8
+npm warn Unknown env config "minimum-release-age". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+added 73 packages in 13s
+
+=== npm-run-typecheck ===
+command: npm-run-typecheck
+exit: 0  seconds: 9.6
+npm warn Unknown env config "minimum-release-age". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> shanfan-web@1.0.0 typecheck
+> tsc --noEmit
+
+=== npm-run-build ===
+command: npm-run-build
+exit: 0  seconds: 18.8
+npm warn Unknown env config "minimum-release-age". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> shanfan-web@1.0.0 build
+> tsc --noEmit && vite build
+
+=== npm-ci-verifier-ui ===
+command: npm-ci-verifier-ui
+exit: 0  seconds: 12.9
+npm warn Unknown env config "minimum-release-age". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+added 2 packages in 3s
+
+=== seed-determinism ===
+run1: {"bulkPairs": 2500, "digest": "2378da046cec942046916d7107f7adf413950f1231a3500959803678b7d2eae9", "greenLots": 45, "ledgerEntries": 5452, "reservations": 121, "roastedLots": 103, "roasts": 123}
+run2: {"bulkPairs": 2500, "digest": "2378da046cec942046916d7107f7adf413950f1231a3500959803678b7d2eae9", "greenLots": 45, "ledgerEntries": 5452, "reservations": 121, "roastedLots": 103, "roasts": 123}

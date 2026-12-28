@@ -1,0 +1,22 @@
+
+=== pytest-api-verifier ===
+command: pytest-api-verifier
+exit: 1  seconds: 8.7
+............F.......                                                     [100%]
+================================== FAILURES ===================================
+______________ test_output_must_be_positive_and_not_exceed_input ______________
+
+api = <httpx.Client object at 0x0000019E503E9220>
+
+    def test_output_must_be_positive_and_not_exceed_input(api):
+        roast = pick_roasting(api)
+        zero = api.post("/roasts/%d/complete" % roast["id"], json={"commandId": "ver-zero-%d" % roast["id"], "outputKg": "0.000"})
+>       assert zero.status_code == 422, zero.text
+E       AssertionError: {"roast":{"id":77,"code":"R-0077","greenLotId":37,"bean":"�������","plannedKg":"0.570","plannedGrams":570,"greenInputKg":"0.570","greenInputGrams":570,"outputKg":"0.000","outputGrams":0,"status":"COMPLETED","note":"�ϳ�����","createdAt":"2026-03-30T06:33:00Z","startedAt":"2026-03-30T06:33:00Z","completedAt":"2026-06-15T04:00:00Z","completedBy":"ֵ��Ա","commandId":"ver-zero-77","version":1,"roastedLotId":105},"roastedLot":{"id":105,"code":"RL-0077-1","roastId":77,"bean":"�������","gramsIn":0,"shippedGrams":0,"adjustGrams":0,"reservedGrams":0,"availableGrams":0,"status":"ACTIVE","createdAt":"2026-06-15T04:00:00Z"},"ledgerEntries":[{"id":5462,"entryNo":"LE-005462","entryType":"ROAST_CONSUME","account":"GREEN","greenLotId":37,"roastedLotId":null,"roastId":77,"reservationId":null,"qtyKg":"0.570","qtyGrams":-570,"businessDate":"2026-06-15","occurredAt":"2026-06-15T04:00:00Z","operationId":"ver-zero-77","note":"�깤��������","createdAt":"2026-06-15T04:00:00Z"},{"id":5463,"entryNo":"LE-005463","entryType":"ROAST_OUTPUT","account":"ROASTED","greenLotId":null,"roastedLotId":105,"roastId":77,"reservationId":null,"qtyKg":"0.000","qtyGrams":0,"businessDate":"2026-06-15","occurredAt":"2026-06-15T04:00:00Z","operationId":"ver-zero-77","note":"�깤�����춹","createdAt":"2026-06-15T04:00:00Z"}],"commandId":"ver-zero-77"}
+E       assert 200 == 422
+E        +  where 200 = <Response [200 OK]>.status_code
+
+api_tests\test_ac3_state_machine.py:17: AssertionError
+=========================== short test summary info ===========================
+FAILED api_tests/test_ac3_state_machine.py::test_output_must_be_positive_and_not_exceed_input
+1 failed, 19 passed in 6.56s

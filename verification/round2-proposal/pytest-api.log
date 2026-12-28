@@ -1,0 +1,6 @@
+
+=== pytest-api-verifier ===
+command: pytest-api-verifier
+exit: 0  seconds: 17.7
+....................                                                     [100%]
+20 passed in 14.66s

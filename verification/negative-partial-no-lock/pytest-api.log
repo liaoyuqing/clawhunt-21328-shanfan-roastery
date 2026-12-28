@@ -1,0 +1,135 @@
+
+=== pytest-api-verifier ===
+command: pytest-api-verifier
+exit: 1  seconds: 9.5
+...F...FF.F.........                                                     [100%]
+================================== FAILURES ===================================
+___________ test_twelve_concurrent_reservations_300g_against_1000g ____________
+
+api = <httpx.Client object at 0x000002242AE9EB10>
+base_url = 'http://<loopback>:62647/api/v1'
+
+    def test_twelve_concurrent_reservations_300g_against_1000g(api, base_url):
+        lot = pick_lot(api, 1300)
+        lid = lot["id"]
+        reserved_before = api.get("/reservations", params={"roastedLotId": lid, "status": "ACTIVE", "limit": 200}).json()
+        active_before = reserved_before["total"]
+        grams_before = sum(r["qtyGrams"] for r in reserved_before["items"])
+        baseline = api.post("/inventory/counts", json={"commandId": "ver-base-%d" % lid, "scope": "ROASTED", "targetId": lid, "countedGrams": grams_before + 1000, "note": "�������ߣ����� 1000g"})
+        assert baseline.status_code == 200, baseline.text
+        assert baseline.json()["roastedLot"]["availableGrams"] == 1000
+    
+        def reserve(index):
+            with httpx.Client(base_url=base_url, timeout=90.0) as client:
+                response = client.post("/reservations", json={
+                    "commandId": "ver-race-%d-%d" % (lid, index),
+                    "roastedLotId": lid,
+                    "qtyGrams": 300,
+                    "orderNo": "VER-RACE-%d-%02d" % (lid, index),
+                })
+                return response.status_code, code_of(response)
+    
+        with ThreadPoolExecutor(max_workers=12) as pool:
+            results = list(pool.map(reserve, range(12)))
+        successes = [item for item in results if item[0] == 200]
+        conflicts = [item for item in results if item[0] == 409 and item[1] == "INSUFFICIENT_STOCK"]
+>       assert len(successes) == 3, results
+E       AssertionError: [(200, ''), (409, 'INSUFFICIENT_STOCK'), (200, ''), (200, ''), (409, 'INSUFFICIENT_STOCK'), (409, 'INSUFFICIENT_STOCK'), ...]
+E       assert 5 == 3
+E        +  where 5 = len([(200, ''), (200, ''), (200, ''), (200, ''), (200, '')])
+
+api_tests\test_ac3_concurrency.py:33: AssertionError
+_________ test_reservation_command_replay_conflict_and_required_field _________
+
+api = <httpx.Client object at 0x000002242AE9EB10>
+
+    def test_reservation_command_replay_conflict_and_required_field(api):
+        lot = pick_lot(api, 800)
+        lid = lot["id"]
+        available = lot["availableGrams"]
+        command = "ver-res-%d" % lid
+        body = {"commandId": command, "roastedLotId": lid, "qtyGrams": 200, "orderNo": "VER-RES-%d" % lid}
+        first = api.post("/reservations", json=body)
+        assert first.status_code == 200, first.text
+        receipt = first.json()
+        assert receipt["reservation"]["status"] == "ACTIVE"
+        assert receipt["roastedLot"]["availableGrams"] == available - 200
+        second = api.post("/reservations", json=body)
+>       assert second.status_code == 200 and second.json() == receipt
+E       AssertionError: assert (200 == 200 and {'commandId':...0005-1', ...}} == {'commandId':...0005-1', ...}}
+E        +  where 200 = <Response [200 OK]>.status_code
+E         
+E         Omitting 1 identical items, use -vv to show
+E         Differing items:
+E         {'roastedLot': {'adjustGrams': 0, 'availableGrams': 574, 'bean': '�������', 'code': 'RL-0005-1', ...}} != {'roastedLot': {'adjustGrams': 0, 'availableGrams': 774, 'bean': '�������', 'code': 'RL-0005-1', ...}}
+E         {'reservation': {'cancelledAt': None, 'commandId': 'ver-res-5-6377ccbc', 'createdAt': '2026-06-15T04:00:00Z', 'id': 129, ...}} != {'reservation': {'cancelledAt': None, 'commandId': 'ver-res-5-e397b2ba', 'createdAt': '2026-06-15T04:00:00Z', 'id': 128, ...}}
+E         Use -v to get more diff)
+
+api_tests\test_ac3_idempotency.py:39: AssertionError
+__________ test_summary_matches_paged_integer_sum_and_all_invariants __________
+
+api = <httpx.Client object at 0x000002242AE9EB10>
+
+    def test_summary_matches_paged_integer_sum_and_all_invariants(api):
+        started = time.perf_counter()
+        summary = api.get("/ledger/summary").json()
+        elapsed = time.perf_counter() - started
+        assert elapsed < 5.0, "5000+ ��ˮ���ܺ�ʱ����: %.3fs" % elapsed
+        entries = _all_pages(api, "/ledger", {})
+        assert len(entries) >= 5400
+        assert summary["count"] == len(entries)
+        assert summary["totalGrams"] == sum(e["qtyGrams"] for e in entries)
+        for account in ("GREEN", "ROASTED", "ORDER"):
+            assert summary["byAccount"].get(account, 0) == sum(e["qtyGrams"] for e in entries if e["account"] == account)
+    
+        green_by_lot = {}
+        roasted_by_lot = {}
+        for entry in entries:
+            if entry["account"] == "GREEN" and entry["greenLotId"] is not None:
+                green_by_lot[entry["greenLotId"]] = green_by_lot.get(entry["greenLotId"], 0) + entry["qtyGrams"]
+            if entry["account"] == "ROASTED" and entry["roastedLotId"] is not None:
+                roasted_by_lot[entry["roastedLotId"]] = roasted_by_lot.get(entry["roastedLotId"], 0) + entry["qtyGrams"]
+        for lot in _all_pages(api, "/green-lots", {}):
+            assert lot["availableGrams"] == lot["receivedGrams"] + lot["adjustGrams"] - lot["consumedGrams"]
+            assert lot["availableGrams"] == green_by_lot.get(lot["id"], 0)
+            assert lot["availableGrams"] >= 0
+        for lot in _all_pages(api, "/roasted-lots", {}):
+            if lot["status"] == "VOIDED":
+                assert lot["availableGrams"] == 0
+                continue
+            on_hand = lot["gramsIn"] + lot["adjustGrams"] - lot["shippedGrams"]
+            assert lot["availableGrams"] == on_hand - lot["reservedGrams"]
+            assert roasted_by_lot.get(lot["id"], 0) == on_hand
+>           assert lot["availableGrams"] >= 0
+E           assert -800 >= 0
+
+api_tests\test_ac3_ledger_invariants.py:50: AssertionError
+___________ test_reservation_cancel_restores_available_and_replays ____________
+
+api = <httpx.Client object at 0x000002242AE9EB10>
+
+    def test_reservation_cancel_restores_available_and_replays(api):
+        lot = pick_lot(api, 600)
+        lid = lot["id"]
+        available = lot["availableGrams"]
+        created = api.post("/reservations", json={"commandId": "ver-cancel-create-%d" % lid, "roastedLotId": lid, "qtyGrams": 250, "orderNo": "VER-CANCEL-%d" % lid})
+        assert created.status_code == 200, created.text
+        rid = created.json()["reservation"]["id"]
+        assert created.json()["roastedLot"]["availableGrams"] == available - 250
+        cancel_body = {"commandId": "ver-cancel-%d" % lid}
+        cancelled = api.post("/reservations/%d/cancel" % rid, json=cancel_body)
+        assert cancelled.status_code == 200, cancelled.text
+        assert cancelled.json()["reservation"]["status"] == "CANCELLED"
+        assert cancelled.json()["roastedLot"]["availableGrams"] == available
+        replay = api.post("/reservations/%d/cancel" % rid, json=cancel_body)
+>       assert replay.status_code == 200 and replay.json() == cancelled.json()
+E       assert (409 == 200)
+E        +  where 409 = <Response [409 Conflict]>.status_code
+
+api_tests\test_ac3_reservation_validation.py:30: AssertionError
+=========================== short test summary info ===========================
+FAILED api_tests/test_ac3_concurrency.py::test_twelve_concurrent_reservations_300g_against_1000g
+FAILED api_tests/test_ac3_idempotency.py::test_reservation_command_replay_conflict_and_required_field
+FAILED api_tests/test_ac3_ledger_invariants.py::test_summary_matches_paged_integer_sum_and_all_invariants
+FAILED api_tests/test_ac3_reservation_validation.py::test_reservation_cancel_restores_available_and_replays
+4 failed, 16 passed in 7.40s

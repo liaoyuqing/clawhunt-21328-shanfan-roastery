@@ -1,0 +1,147 @@
+{
+  "greenLots": [
+    {
+      "code": "GL-LEG-001",
+      "bean": "旧账水洗",
+      "process": "水洗",
+      "receivedKg": "0.870",
+      "receivedGrams": 869,
+      "consumedGrams": 869,
+      "adjustGrams": 0,
+      "receivedAt": "2025-12-20T02:00:00Z"
+    },
+    {
+      "code": "GL-LEG-002",
+      "bean": "旧账日晒",
+      "process": "日晒",
+      "receivedKg": "0.290",
+      "receivedGrams": 289,
+      "consumedGrams": 0,
+      "adjustGrams": 0,
+      "receivedAt": "2025-12-31T15:59:00Z"
+    },
+    {
+      "code": "GL-LEG-003",
+      "bean": "旧账蜜处理",
+      "process": "蜜处理",
+      "receivedKg": "0.290",
+      "receivedGrams": 289,
+      "consumedGrams": 0,
+      "adjustGrams": 0,
+      "receivedAt": "2025-12-31T16:00:00Z"
+    }
+  ],
+  "roasts": [
+    {
+      "code": "R-LEG-001",
+      "greenLotCode": "GL-LEG-001",
+      "plannedKg": "0.870",
+      "plannedGrams": 869,
+      "greenInputKg": "0.870",
+      "greenInputGrams": 869,
+      "outputKg": "0.580",
+      "outputGrams": 579,
+      "status": "COMPLETED",
+      "completedAt": "2025-12-31T16:30:00Z",
+      "startedAt": "2025-12-31T15:00:00Z",
+      "completedBy": "旧账导入",
+      "commandId": "legacy-complete-0001"
+    }
+  ],
+  "roastedLots": [
+    {
+      "code": "RL-LEG-001-1",
+      "roastCode": "R-LEG-001",
+      "bean": "旧账水洗",
+      "gramsIn": 579,
+      "status": "ACTIVE",
+      "createdAt": "2025-12-31T16:30:00Z"
+    }
+  ],
+  "reservations": [
+    {
+      "orderNo": "SO-LEG-0001",
+      "roastedLotCode": "RL-LEG-001-1",
+      "qtyGrams": 200,
+      "status": "ACTIVE",
+      "commandId": "legacy-so-0001",
+      "createdAt": "2026-01-01T01:00:00Z"
+    }
+  ],
+  "ledger": [
+    {
+      "entryNo": "LG-0001",
+      "entryType": "GREEN_RECEIPT",
+      "account": "GREEN",
+      "greenLot": "GL-LEG-001",
+      "qtyKg": "0.870",
+      "qtyGrams": 869,
+      "businessDate": "2025-12-20",
+      "occurredAt": "2025-12-20T02:00:00Z",
+      "operationId": "LEGACY-IMPORT",
+      "note": "历史期初"
+    },
+    {
+      "entryNo": "LG-0002",
+      "entryType": "ROAST_CONSUME",
+      "account": "GREEN",
+      "greenLot": "GL-LEG-001",
+      "roast": "R-LEG-001",
+      "qtyKg": "0.870",
+      "qtyGrams": -869,
+      "businessDate": "2025-12-31",
+      "occurredAt": "2025-12-31T16:30:00Z",
+      "operationId": "LEGACY-IMPORT",
+      "note": "历史完工"
+    },
+    {
+      "entryNo": "LG-0003",
+      "entryType": "ROAST_OUTPUT",
+      "account": "ROASTED",
+      "roastedLot": "RL-LEG-001-1",
+      "roast": "R-LEG-001",
+      "qtyKg": "0.580",
+      "qtyGrams": 579,
+      "businessDate": "2025-12-31",
+      "occurredAt": "2025-12-31T16:30:00Z",
+      "operationId": "LEGACY-IMPORT",
+      "note": "历史完工"
+    },
+    {
+      "entryNo": "LG-0004",
+      "entryType": "GREEN_RECEIPT",
+      "account": "GREEN",
+      "greenLot": "GL-LEG-002",
+      "qtyKg": "0.290",
+      "qtyGrams": 289,
+      "businessDate": "2025-12-31",
+      "occurredAt": "2025-12-31T15:59:00Z",
+      "operationId": "LEGACY-IMPORT",
+      "note": "历史入库"
+    },
+    {
+      "entryNo": "LG-0005",
+      "entryType": "GREEN_RECEIPT",
+      "account": "GREEN",
+      "greenLot": "GL-LEG-003",
+      "qtyKg": "0.290",
+      "qtyGrams": 289,
+      "businessDate": "2025-12-31",
+      "occurredAt": "2025-12-31T16:00:00Z",
+      "operationId": "LEGACY-IMPORT",
+      "note": "历史入库"
+    },
+    {
+      "entryNo": "LG-0006",
+      "entryType": "RESERVATION",
+      "account": "ORDER",
+      "orderNo": "SO-LEG-0001",
+      "roastedLot": "RL-LEG-001-1",
+      "qtyGrams": 200,
+      "businessDate": "2026-01-01",
+      "occurredAt": "2026-01-01T01:00:00Z",
+      "operationId": "legacy-so-0001",
+      "note": "历史预留"
+    }
+  ]
+}

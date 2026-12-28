@@ -1,0 +1,9 @@
+修复前历史错值 → POST /api/v1/maintenance/backfill → 复读 → 二次调用幂等
+raw LG-0002: qtyGrams=-869 businessDate=2025-12-31
+raw LG-0005: businessDate=2025-12-31
+POST /maintenance/backfill -> 200 {"updated": 14, "counts": {"ledgerGrams": 5, "ledgerDates": 3, "greenLots": 4, "roasts": 1, "roastedLots": 1}}
+after LG-0002: qtyGrams=-870 businessDate=2026-01-01
+after LG-0005: businessDate=2026-01-01
+after GL-LEG-001 receivedGrams=870
+after R-LEG-001 outputGrams=580 completedAt=2025-12-31T16:30:00Z
+second backfill -> 200 {"updated": 0, "counts": {"ledgerGrams": 0, "ledgerDates": 0, "greenLots": 0, "roasts": 0, "roastedLots": 0}}

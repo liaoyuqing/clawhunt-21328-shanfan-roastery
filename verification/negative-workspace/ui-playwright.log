@@ -1,0 +1,11 @@
+
+=== playwright-ui-verifier ===
+command: playwright-ui-verifier
+exit: 1  seconds: 77.7
+[UI] scenarios: 5 (double-click, slow-retry, reservation-refresh, oversell-error, reports-refresh)
+[UI] FAIL double-click-completes-once-and-invalidates :: text of [roast-status-81] is "ROASTING" (expected "COMPLETED")
+[UI] FAIL slow-response-retry-reuses-command-id :: retry did not reuse commandId: [{"commandId":"ui-49de7ba3-ca04-4565-88b5-4de019fa6ce8","outputKg":"0.180","completedBy":"验收员"},{"commandId":"ui-a9d16f04-270f-4445-bb21-f7509d091f89","outputKg":"0.180","completedBy":"验收员"}]
+[UI] FAIL reservation-refreshes-list-detail-dialog :: text of [roasted-available-12] is "1567 g" (expected "1267 g")
+[UI] FAIL stale-dialog-oversell-shows-error-and-refreshes :: text of [roasted-available-4] is "647 g" (expected "100 g")
+[UI] FAIL reports-refresh-after-completion :: text of [report-count-2026-06-15] is "7" (expected "8")
+[UI] RESULT: FAIL (passed=0, failed=5)

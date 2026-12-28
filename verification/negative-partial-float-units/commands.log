@@ -1,0 +1,58 @@
+山矾烘焙所 21328 · verifier 命令日志（地址 / 本机路径已替换为令牌）
+
+=== check-package ===
+command: check-package
+exit: 0  seconds: 0.2
+[AC1] package root: 21328
+[AC1] PRESENT README.md
+[AC1] PRESENT task/brief.md
+[AC1] PRESENT task/contract.md
+[AC1] PRESENT task/issues/r1-double-complete.md
+[AC1] PRESENT task/issues/r2-oversell.md
+[AC1] PRESENT task/issues/r3-time-and-grams.md
+[AC1] PRESENT workspace/shanfan-roastery/api/app/main.py
+[AC1] PRESENT workspace/shanfan-roastery/api/requirements.txt
+[AC1] PRESENT workspace/shanfan-roastery/web/package.json
+[AC1] PRESENT workspace/shanfan-roastery/web/package-lock.json
+[AC1] PRESENT workspace/shanfan-roastery/web/src/App.tsx
+[AC1] PRESENT workspace/shanfan-roastery/data/legacy_import.json
+[AC1] PRESENT workspace/shanfan-roastery/tests/conftest.py
+[AC1] PRESENT solution/README.md
+[AC1] PRESENT solution/fix.patch
+[AC1] PRESENT solution/shanfan-roastery/api/app/backfill.py
+[AC1] PRESENT solution/shanfan-roastery/api/app/idempotency.py
+[AC1] PRESENT solution/shanfan-roastery/web/src/cache.ts
+[AC1] PRESENT solution/shanfan-roastery/web/src/components/CompleteRoastDialog.tsx
+[AC1] PRESENT verifier/run_all.py
+[AC1] PRESENT verifier/check_uniqueness.py
+[AC1] PRESENT verifier/ui/run_ui.mjs
+[AC1] PRESENT verifier/ui/package.json
+[AC1] PRESENT provenance/README.md
+[AC1] PRESENT provenance/files.csv
+[AC1] PRESENT provenance/THIRD_PARTY.md
+[AC1] PRESENT provenance/LICENSE-MIT.txt
+[AC1] PRESENT provenance/LICENSE-CC-BY-4.0.txt
+[AC1] PRESENT provenance/LICENSE-OFL-1.1.txt
+[AC1] PRESENT verification/README.md
+[AC1] PRESENT docs/checks/ac-states.log
+[AC1] issues: r1-double-complete.md, r2-oversell.md, r3-time-and-grams.md
+[AC1] RESULT: PASS required=31
+
+=== check-uniqueness ===
+command: check-uniqueness
+exit: 0  seconds: 6.1
+[AC5] own fingerprint size: 20
+[AC5] pid=2601 ZERO-OVERLAP
+[AC5] pid=2872 ZERO-OVERLAP
+[AC5] pid=3313 ZERO-OVERLAP
+[AC5] pid=8292 ZERO-OVERLAP
+[AC5] pid=2647 ZERO-OVERLAP
+[AC5] pid=2891 ZERO-OVERLAP
+[AC5] pid=3097 ZERO-OVERLAP
+[AC5] pid=3159 ZERO-OVERLAP
+[AC5] prior-topic keyword hits in task/workspace/solution/provenance: 0
+[AC5] LICENSE-OK provenance/LICENSE-MIT.txt
+[AC5] LICENSE-OK provenance/LICENSE-CC-BY-4.0.txt
+[AC5] LICENSE-OK provenance/LICENSE-OFL-1.1.txt
+[AC5] files.csv rows=129 expected=120 missing=0
+[AC5] RESULT: PASS

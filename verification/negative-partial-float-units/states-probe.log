@@ -1,0 +1,32 @@
+
+=== states-probe ===
+command: states-probe
+exit: 0  seconds: 1.0
+AC | state_item | expected | actual | evidence
+AC3 | ���� LG-0001 ǧ��ת�� | 870 | 870 | verification/sf-neg-float/pytest-api.log
+AC3 | ���� LG-0002 ǧ��ת�� | -870 | -870 | verification/sf-neg-float/pytest-api.log
+AC3 | ���� LG-0003 ǧ��ת�� | 580 | 580 | verification/sf-neg-float/pytest-api.log
+AC3 | ���� LG-0004 ǧ��ת�� | 290 | 290 | verification/sf-neg-float/pytest-api.log
+AC3 | ���� LG-0002 Ӫҵ�գ��Ϻ��� | 2026-01-01 | 2026-01-01 | verification/sf-neg-float/pytest-api.log
+AC3 | ���� LG-0004 Ӫҵ�գ��Ϻ� 23:59�� | 2025-12-31 | 2025-12-31 | verification/sf-neg-float/pytest-api.log
+AC3 | ���� LG-0005 Ӫҵ�գ��Ϻ� 00:00�� | 2026-01-01 | 2026-01-01 | verification/sf-neg-float/pytest-api.log
+AC3 | ������ GL-LEG-001 ������ | 870 | 870 | verification/sf-neg-float/pytest-api.log
+AC3 | ������ GL-LEG-002 ������ | 290 | 290 | verification/sf-neg-float/pytest-api.log
+AC3 | ������ GL-LEG-001 ���ÿ��� | 0 | 0 | verification/sf-neg-float/pytest-api.log
+AC3 | ��ʷ���� R-LEG-001 �������˿��� | 580 | 580 | verification/sf-neg-float/pytest-api.log
+AC3 | ��ʷ���� R-LEG-001 ���ʱ�䱣�� | 2025-12-31T16:30:00Z | 2025-12-31T16:30:00Z | verification/sf-neg-float/pytest-api.log
+AC3 | ��ʷ�춹�� RL-LEG-001-1 ���˿��� | 580 | 580 | verification/sf-neg-float/pytest-api.log
+AC3 | �ձ� 2026-02-28 completedCount | 1 | 1 | verification/sf-neg-float/pytest-api.log
+AC3 | �ձ� 2026-03-01 completedCount | 1 | 1 | verification/sf-neg-float/pytest-api.log
+AC3 | �ձ� 2026-02-28 greenInputGrams | 700 | 700 | verification/sf-neg-float/pytest-api.log
+AC3 | �ձ� 2026-03-01 greenInputGrams | 600 | 600 | verification/sf-neg-float/pytest-api.log
+AC3 | �ձ� 2026-02-28 outputGrams | 455 | 455 | verification/sf-neg-float/pytest-api.log
+AC3 | �ձ� 2026-03-01 outputGrams | 390 | 390 | verification/sf-neg-float/pytest-api.log
+AC3 | �ձ� 2026-01-01 completedCount | 1 | 1 | verification/sf-neg-float/pytest-api.log
+AC3 | �ձ� 2026-01-01 greenInputGrams | 870 | 870 | verification/sf-neg-float/pytest-api.log
+AC3 | �ձ� 2026-01-01 outputGrams | 580 | 580 | verification/sf-neg-float/pytest-api.log
+AC3 | �ձ� 2026-01-01 reservedGrams | 200 | 200 | verification/sf-neg-float/pytest-api.log
+AC3 | �ձ� 2025-12-31 completedCount | 0 | 0 | verification/sf-neg-float/pytest-api.log
+AC3 | ������ˮ���������� 5400 | >=5400 | 5473 | verification/sf-neg-float/pytest-api.log
+AC3 | ORDER ������������ЧԤ���ϼ� | 12650 | 12650 | verification/sf-neg-float/pytest-api.log
+RESULT: PASS (mismatch=0)

@@ -1,0 +1,30 @@
+{
+  "results": [
+    {
+      "name": "double-click-completes-once-and-invalidates",
+      "status": "FAIL",
+      "detail": "text of [roast-status-81] is \"ROASTING\" (expected \"COMPLETED\")"
+    },
+    {
+      "name": "slow-response-retry-reuses-command-id",
+      "status": "FAIL",
+      "detail": "retry did not reuse commandId: [{\"commandId\":\"ui-49de7ba3-ca04-4565-88b5-4de019fa6ce8\",\"outputKg\":\"0.180\",\"completedBy\":\"验收员\"},{\"commandId\":\"ui-a9d16f04-270f-4445-bb21-f7509d091f89\",\"outputKg\":\"0.180\",\"completedBy\":\"验收员\"}]"
+    },
+    {
+      "name": "reservation-refreshes-list-detail-dialog",
+      "status": "FAIL",
+      "detail": "text of [roasted-available-12] is \"1567 g\" (expected \"1267 g\")"
+    },
+    {
+      "name": "stale-dialog-oversell-shows-error-and-refreshes",
+      "status": "FAIL",
+      "detail": "text of [roasted-available-4] is \"647 g\" (expected \"100 g\")"
+    },
+    {
+      "name": "reports-refresh-after-completion",
+      "status": "FAIL",
+      "detail": "text of [report-count-2026-06-15] is \"7\" (expected \"8\")"
+    }
+  ],
+  "failed": 5
+}
