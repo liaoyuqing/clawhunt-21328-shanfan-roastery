@@ -1,0 +1,14 @@
+﻿匿名访问实测（无凭据）：liaoyuqing/clawhunt-21328-shanfan-roastery
+codeload tar.gz main HEAD -> 200 bytes=
+RAW README.md -> 200 bytes=6182
+RAW task/brief.md -> 200 bytes=4742
+RAW task/contract.md -> 200 bytes=9373
+RAW solution/README.md -> 200 bytes=2992
+RAW solution/fix.patch -> 200 bytes=54169
+RAW verifier/run_all.py -> 200 bytes=20393
+RAW verifier/api_tests/test_ac3_concurrency.py -> 200 bytes=1915
+RAW verification/round2-proposal/summary.txt -> 200 bytes=833
+RAW verification/round2-proposal/ac2-clean-run.txt -> 200 bytes=2523
+RAW provenance/files.csv -> 200 bytes=12793
+repo page -> 200 bytes=237443
+blob README -> 200 bytes=217179

@@ -8,7 +8,7 @@
     {
       "name": "slow-response-retry-reuses-command-id",
       "status": "FAIL",
-      "detail": "retry did not reuse commandId: [{\"commandId\":\"ui-49de7ba3-ca04-4565-88b5-4de019fa6ce8\",\"outputKg\":\"0.180\",\"completedBy\":\"验收员\"},{\"commandId\":\"ui-a9d16f04-270f-4445-bb21-f7509d091f89\",\"outputKg\":\"0.180\",\"completedBy\":\"验收员\"}]"
+      "detail": "retry did not reuse commandId: [{\"commandId\":\"ui-1fca03a6-b45a-485f-aed3-60961566fa26\",\"outputKg\":\"0.180\",\"completedBy\":\"验收员\"},{\"commandId\":\"ui-916088a2-28f4-4f25-861b-0aa6fe67d0ca\",\"outputKg\":\"0.180\",\"completedBy\":\"验收员\"}]"
     },
     {
       "name": "reservation-refreshes-list-detail-dialog",

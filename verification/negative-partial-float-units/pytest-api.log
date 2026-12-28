@@ -1,12 +1,12 @@
 
 === pytest-api-verifier ===
 command: pytest-api-verifier
-exit: 1  seconds: 8.7
+exit: 1  seconds: 7.8
 ............F.......                                                     [100%]
 ================================== FAILURES ===================================
 ______________ test_output_must_be_positive_and_not_exceed_input ______________
 
-api = <httpx.Client object at 0x0000019E503E9220>
+api = <httpx.Client object at 0x0000021AF7C3EB10>
 
     def test_output_must_be_positive_and_not_exceed_input(api):
         roast = pick_roasting(api)
@@ -19,4 +19,4 @@ E        +  where 200 = <Response [200 OK]>.status_code
 api_tests\test_ac3_state_machine.py:17: AssertionError
 =========================== short test summary info ===========================
 FAILED api_tests/test_ac3_state_machine.py::test_output_must_be_positive_and_not_exceed_input
-1 failed, 19 passed in 6.56s
+1 failed, 19 passed in 6.44s

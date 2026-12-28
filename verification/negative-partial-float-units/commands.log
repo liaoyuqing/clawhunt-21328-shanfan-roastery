@@ -2,7 +2,7 @@
 
 === check-package ===
 command: check-package
-exit: 0  seconds: 0.2
+exit: 0  seconds: 0.1
 [AC1] package root: 21328
 [AC1] PRESENT README.md
 [AC1] PRESENT task/brief.md
@@ -40,7 +40,7 @@ exit: 0  seconds: 0.2
 
 === check-uniqueness ===
 command: check-uniqueness
-exit: 0  seconds: 6.1
+exit: 0  seconds: 7.7
 [AC5] own fingerprint size: 20
 [AC5] pid=2601 ZERO-OVERLAP
 [AC5] pid=2872 ZERO-OVERLAP

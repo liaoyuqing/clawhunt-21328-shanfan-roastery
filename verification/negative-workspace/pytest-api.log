@@ -1,12 +1,12 @@
 
 === pytest-api-verifier ===
 command: pytest-api-verifier
-exit: 1  seconds: 17.8
+exit: 1  seconds: 7.6
 FFFFFFFFF.FFFFFF.F.F                                                     [100%]
 ================================== FAILURES ===================================
 ________________ test_shanghai_midnight_boundary_on_month_end _________________
 
-api = <httpx.Client object at 0x0000024FAA309220>
+api = <httpx.Client object at 0x000001EBFCD5EB10>
 
     def test_shanghai_midnight_boundary_on_month_end(api):
         feb28 = _day(api, "2026-02-28")
@@ -20,7 +20,7 @@ E         Use -v to get more diff
 api_tests\test_ac3_business_day.py:10: AssertionError
 _______________ test_legacy_0030_and_previous_2359_attribution ________________
 
-api = <httpx.Client object at 0x0000024FAA309220>
+api = <httpx.Client object at 0x000001EBFCD5EB10>
 
     def test_legacy_0030_and_previous_2359_attribution(api):
         jan01 = _day(api, "2026-01-01")
@@ -34,7 +34,7 @@ E         Use -v to get more diff
 api_tests\test_ac3_business_day.py:17: AssertionError
 ________________ test_ledger_business_dates_are_shanghai_days _________________
 
-api = <httpx.Client object at 0x0000024FAA309220>
+api = <httpx.Client object at 0x000001EBFCD5EB10>
 
     def test_ledger_business_dates_are_shanghai_days(api):
 >       assert api.get("/ledger", params={"entryNo": "LG-0005"}).json()["items"][0]["businessDate"] == "2026-01-01"
@@ -46,8 +46,8 @@ E         + 2025-12-31
 api_tests\test_ac3_business_day.py:23: AssertionError
 ___________ test_twelve_concurrent_reservations_300g_against_1000g ____________
 
-api = <httpx.Client object at 0x0000024FAA309220>
-base_url = 'http://<loopback>:62444/api/v1'
+api = <httpx.Client object at 0x000001EBFCD5EB10>
+base_url = 'http://<loopback>:60892/api/v1'
 
     def test_twelve_concurrent_reservations_300g_against_1000g(api, base_url):
         lot = pick_lot(api, 1300)
@@ -74,14 +74,14 @@ base_url = 'http://<loopback>:62444/api/v1'
         successes = [item for item in results if item[0] == 200]
         conflicts = [item for item in results if item[0] == 409 and item[1] == "INSUFFICIENT_STOCK"]
 >       assert len(successes) == 3, results
-E       AssertionError: [(200, ''), (200, ''), (200, ''), (200, ''), (200, ''), (200, ''), ...]
-E       assert 12 == 3
-E        +  where 12 = len([(200, ''), (200, ''), (200, ''), (200, ''), (200, ''), (200, ''), ...])
+E       AssertionError: [(200, ''), (200, ''), (409, 'INSUFFICIENT_STOCK'), (409, 'INSUFFICIENT_STOCK'), (409, 'INSUFFICIENT_STOCK'), (200, ''), ...]
+E       assert 5 == 3
+E        +  where 5 = len([(200, ''), (200, ''), (200, ''), (200, ''), (200, '')])
 
 api_tests\test_ac3_concurrency.py:33: AssertionError
 _______________ test_legacy_kg_history_has_exact_integer_grams ________________
 
-api = <httpx.Client object at 0x0000024FAA309220>
+api = <httpx.Client object at 0x000001EBFCD5EB10>
 
     def test_legacy_kg_history_has_exact_integer_grams(api):
 >       assert _ledger(api, "LG-0001")["qtyGrams"] == 870
@@ -90,7 +90,7 @@ E       assert 869 == 870
 api_tests\test_ac3_grams_backfill.py:8: AssertionError
 _______ test_backfill_endpoint_is_idempotent_and_keeps_completion_time ________
 
-api = <httpx.Client object at 0x0000024FAA309220>
+api = <httpx.Client object at 0x000001EBFCD5EB10>
 
     def test_backfill_endpoint_is_idempotent_and_keeps_completion_time(api):
         first = api.post("/maintenance/backfill")
@@ -102,8 +102,8 @@ E        +  where 404 = <Response [404 Not Found]>.status_code
 api_tests\test_ac3_grams_backfill.py:28: AssertionError
 _________________ test_concurrent_same_command_completes_once _________________
 
-api = <httpx.Client object at 0x0000024FAA309220>
-base_url = 'http://<loopback>:62444/api/v1'
+api = <httpx.Client object at 0x000001EBFCD5EB10>
+base_url = 'http://<loopback>:60892/api/v1'
 
     def test_concurrent_same_command_completes_once(api, base_url):
         roast = pick_roasting(api)
@@ -123,12 +123,12 @@ base_url = 'http://<loopback>:62444/api/v1'
 >       assert all(receipt == receipts[0] for receipt in receipts), "����ͬ������뷵��ͬһ���״λ�ִ"
 E       AssertionError: ����ͬ������뷵��ͬһ���״λ�ִ
 E       assert False
-E        +  where False = all(<generator object test_concurrent_same_command_completes_once.<locals>.<genexpr> at 0x0000024FAD3E91C0>)
+E        +  where False = all(<generator object test_concurrent_same_command_completes_once.<locals>.<genexpr> at 0x000001EBFD70BAE0>)
 
 api_tests\test_ac3_idempotency.py:22: AssertionError
 _________ test_reservation_command_replay_conflict_and_required_field _________
 
-api = <httpx.Client object at 0x0000024FAA309220>
+api = <httpx.Client object at 0x000001EBFCD5EB10>
 
     def test_reservation_command_replay_conflict_and_required_field(api):
         lot = pick_lot(api, 800)
@@ -148,14 +148,14 @@ E        +  where 200 = <Response [200 OK]>.status_code
 E         
 E         Omitting 1 identical items, use -vv to show
 E         Differing items:
-E         {'reservation': {'cancelledAt': None, 'commandId': 'ver-res-5-4bf61b1f', 'createdAt': '2026-06-15T04:00:00Z', 'id': 135, ...}} != {'reservation': {'cancelledAt': None, 'commandId': 'ver-res-5-4f9c1536', 'createdAt': '2026-06-15T04:00:00Z', 'id': 134, ...}}
+E         {'reservation': {'cancelledAt': None, 'commandId': 'ver-res-5-2182a485', 'createdAt': '2026-06-15T04:00:00Z', 'id': 129, ...}} != {'reservation': {'cancelledAt': None, 'commandId': 'ver-res-5-6ff29036', 'createdAt': '2026-06-15T04:00:00Z', 'id': 128, ...}}
 E         {'roastedLot': {'adjustGrams': 0, 'availableGrams': 574, 'bean': '�������', 'code': 'RL-0005-1', ...}} != {'roastedLot': {'adjustGrams': 0, 'availableGrams': 774, 'bean': '�������', 'code': 'RL-0005-1', ...}}
 E         Use -v to get more diff)
 
 api_tests\test_ac3_idempotency.py:39: AssertionError
 __________ test_summary_matches_paged_integer_sum_and_all_invariants __________
 
-api = <httpx.Client object at 0x0000024FAA309220>
+api = <httpx.Client object at 0x000001EBFCD5EB10>
 
     def test_summary_matches_paged_integer_sum_and_all_invariants(api):
         started = time.perf_counter()
@@ -188,12 +188,12 @@ api = <httpx.Client object at 0x0000024FAA309220>
             assert lot["availableGrams"] == on_hand - lot["reservedGrams"]
             assert roasted_by_lot.get(lot["id"], 0) == on_hand
 >           assert lot["availableGrams"] >= 0
-E           assert -2600 >= 0
+E           assert -800 >= 0
 
 api_tests\test_ac3_ledger_invariants.py:50: AssertionError
 ___________ test_reservation_cancel_restores_available_and_replays ____________
 
-api = <httpx.Client object at 0x0000024FAA309220>
+api = <httpx.Client object at 0x000001EBFCD5EB10>
 
     def test_reservation_cancel_restores_available_and_replays(api):
         lot = pick_lot(api, 600)
@@ -216,34 +216,34 @@ E        +  where 409 = <Response [409 Conflict]>.status_code
 api_tests\test_ac3_reservation_validation.py:30: AssertionError
 __________ test_missing_command_id_is_422_and_leaves_roast_untouched __________
 
-api = <httpx.Client object at 0x0000024FAA309220>
+api = <httpx.Client object at 0x000001EBFCD5EB10>
 
     def test_missing_command_id_is_422_and_leaves_roast_untouched(api):
         roast = pick_roasting(api)
         before = api.get("/roasts/%d" % roast["id"]).json()["roast"]["status"]
         response = api.post("/roasts/%d/complete" % roast["id"], json={"outputKg": "0.100", "completedBy": "У��Ա"})
 >       assert response.status_code == 422, response.text
-E       AssertionError: {"roast":{"id":77,"code":"R-0077","greenLotId":37,"bean":"�������","plannedKg":"0.570","plannedGrams":570,"greenInputKg":"0.570","greenInputGrams":570,"outputKg":"0.100","outputGrams":100,"status":"COMPLETED","note":"�ϳ�����","createdAt":"2026-03-30T06:33:00Z","startedAt":"2026-03-30T06:33:00Z","completedAt":"2026-06-15T04:00:00Z","completedBy":"У��Ա","commandId":null,"version":1,"roastedLotId":112},"roastedLot":{"id":112,"code":"RL-0077-1","roastId":77,"bean":"�������","gramsIn":100,"shippedGrams":0,"adjustGrams":0,"reservedGrams":0,"availableGrams":100,"status":"ACTIVE","createdAt":"2026-06-15T04:00:00Z"},"ledgerEntries":[{"id":5486,"entryNo":"LE-005486","entryType":"ROAST_CONSUME","account":"GREEN","greenLotId":37,"roastedLotId":null,"roastId":77,"reservationId":null,"qtyKg":"0.570","qtyGrams":-570,"businessDate":"2026-06-15","occurredAt":"2026-06-15T04:00:00Z","operationId":"OP-5afd0e49b506","note":"�깤��������","createdAt":"2026-06-15T04:00:00Z"},{"id":5487,"entryNo":"LE-005487","entryType":"ROAST_OUTPUT","account":"ROASTED","greenLotId":null,"roastedLotId":112,"roastId":77,"reservationId":null,"qtyKg":"0.100","qtyGrams":100,"businessDate":"2026-06-15","occurredAt":"2026-06-15T04:00:00Z","operationId":"OP-5afd0e49b506","note":"�깤�����춹","createdAt":"2026-06-15T04:00:00Z"}],"commandId":null}
+E       AssertionError: {"roast":{"id":77,"code":"R-0077","greenLotId":37,"bean":"�������","plannedKg":"0.570","plannedGrams":570,"greenInputKg":"0.570","greenInputGrams":570,"outputKg":"0.100","outputGrams":100,"status":"COMPLETED","note":"�ϳ�����","createdAt":"2026-03-30T06:33:00Z","startedAt":"2026-03-30T06:33:00Z","completedAt":"2026-06-15T04:00:00Z","completedBy":"У��Ա","commandId":null,"version":1,"roastedLotId":112},"roastedLot":{"id":112,"code":"RL-0077-1","roastId":77,"bean":"�������","gramsIn":100,"shippedGrams":0,"adjustGrams":0,"reservedGrams":0,"availableGrams":100,"status":"ACTIVE","createdAt":"2026-06-15T04:00:00Z"},"ledgerEntries":[{"id":5479,"entryNo":"LE-005479","entryType":"ROAST_CONSUME","account":"GREEN","greenLotId":37,"roastedLotId":null,"roastId":77,"reservationId":null,"qtyKg":"0.570","qtyGrams":-570,"businessDate":"2026-06-15","occurredAt":"2026-06-15T04:00:00Z","operationId":"OP-4c98bac125c9","note":"�깤��������","createdAt":"2026-06-15T04:00:00Z"},{"id":5480,"entryNo":"LE-005480","entryType":"ROAST_OUTPUT","account":"ROASTED","greenLotId":null,"roastedLotId":112,"roastId":77,"reservationId":null,"qtyKg":"0.100","qtyGrams":100,"businessDate":"2026-06-15","occurredAt":"2026-06-15T04:00:00Z","operationId":"OP-4c98bac125c9","note":"�깤�����춹","createdAt":"2026-06-15T04:00:00Z"}],"commandId":null}
 E       assert 200 == 422
 E        +  where 200 = <Response [200 OK]>.status_code
 
 api_tests\test_ac3_state_machine.py:9: AssertionError
 ______________ test_output_must_be_positive_and_not_exceed_input ______________
 
-api = <httpx.Client object at 0x0000024FAA309220>
+api = <httpx.Client object at 0x000001EBFCD5EB10>
 
     def test_output_must_be_positive_and_not_exceed_input(api):
         roast = pick_roasting(api)
         zero = api.post("/roasts/%d/complete" % roast["id"], json={"commandId": "ver-zero-%d" % roast["id"], "outputKg": "0.000"})
 >       assert zero.status_code == 422, zero.text
-E       AssertionError: {"roast":{"id":78,"code":"R-0078","greenLotId":38,"bean":"��֬���","plannedKg":"0.580","plannedGrams":580,"greenInputKg":"0.580","greenInputGrams":580,"outputKg":"0.000","outputGrams":0,"status":"COMPLETED","note":"�ϳ�����","createdAt":"2026-04-04T01:42:00Z","startedAt":"2026-04-04T01:42:00Z","completedAt":"2026-06-15T04:00:00Z","completedBy":"ֵ��Ա","commandId":"ver-zero-78","version":1,"roastedLotId":113},"roastedLot":{"id":113,"code":"RL-0078-1","roastId":78,"bean":"��֬���","gramsIn":0,"shippedGrams":0,"adjustGrams":0,"reservedGrams":0,"availableGrams":0,"status":"ACTIVE","createdAt":"2026-06-15T04:00:00Z"},"ledgerEntries":[{"id":5488,"entryNo":"LE-005488","entryType":"ROAST_CONSUME","account":"GREEN","greenLotId":38,"roastedLotId":null,"roastId":78,"reservationId":null,"qtyKg":"0.580","qtyGrams":-580,"businessDate":"2026-06-15","occurredAt":"2026-06-15T04:00:00Z","operationId":"OP-c23485236591","note":"�깤��������","createdAt":"2026-06-15T04:00:00Z"},{"id":5489,"entryNo":"LE-005489","entryType":"ROAST_OUTPUT","account":"ROASTED","greenLotId":null,"roastedLotId":113,"roastId":78,"reservationId":null,"qtyKg":"0.000","qtyGrams":0,"businessDate":"2026-06-15","occurredAt":"2026-06-15T04:00:00Z","operationId":"OP-c23485236591","note":"�깤�����춹","createdAt":"2026-06-15T04:00:00Z"}],"commandId":"ver-zero-78"}
+E       AssertionError: {"roast":{"id":78,"code":"R-0078","greenLotId":38,"bean":"��֬���","plannedKg":"0.580","plannedGrams":580,"greenInputKg":"0.580","greenInputGrams":580,"outputKg":"0.000","outputGrams":0,"status":"COMPLETED","note":"�ϳ�����","createdAt":"2026-04-04T01:42:00Z","startedAt":"2026-04-04T01:42:00Z","completedAt":"2026-06-15T04:00:00Z","completedBy":"ֵ��Ա","commandId":"ver-zero-78","version":1,"roastedLotId":113},"roastedLot":{"id":113,"code":"RL-0078-1","roastId":78,"bean":"��֬���","gramsIn":0,"shippedGrams":0,"adjustGrams":0,"reservedGrams":0,"availableGrams":0,"status":"ACTIVE","createdAt":"2026-06-15T04:00:00Z"},"ledgerEntries":[{"id":5481,"entryNo":"LE-005481","entryType":"ROAST_CONSUME","account":"GREEN","greenLotId":38,"roastedLotId":null,"roastId":78,"reservationId":null,"qtyKg":"0.580","qtyGrams":-580,"businessDate":"2026-06-15","occurredAt":"2026-06-15T04:00:00Z","operationId":"OP-099a423b19cc","note":"�깤��������","createdAt":"2026-06-15T04:00:00Z"},{"id":5482,"entryNo":"LE-005482","entryType":"ROAST_OUTPUT","account":"ROASTED","greenLotId":null,"roastedLotId":113,"roastId":78,"reservationId":null,"qtyKg":"0.000","qtyGrams":0,"businessDate":"2026-06-15","occurredAt":"2026-06-15T04:00:00Z","operationId":"OP-099a423b19cc","note":"�깤�����춹","createdAt":"2026-06-15T04:00:00Z"}],"commandId":"ver-zero-78"}
 E       assert 200 == 422
 E        +  where 200 = <Response [200 OK]>.status_code
 
 api_tests\test_ac3_state_machine.py:17: AssertionError
 _____________________ test_green_stock_cannot_go_negative _____________________
 
-api = <httpx.Client object at 0x0000024FAA309220>
+api = <httpx.Client object at 0x000001EBFCD5EB10>
 
     def test_green_stock_cannot_go_negative(api):
         roast = pick_roasting(api)
@@ -252,14 +252,14 @@ api = <httpx.Client object at 0x0000024FAA309220>
         input_kg = "%.3f" % ((available + 5000) / 1000.0)
         response = api.post("/roasts/%d/complete" % roast["id"], json={"commandId": "ver-green-%d" % roast["id"], "greenInputKg": input_kg, "outputKg": "0.100"})
 >       assert response.status_code == 409, response.text
-E       AssertionError: {"roast":{"id":79,"code":"R-0079","greenLotId":39,"bean":"˪��΢��","plannedKg":"0.290","plannedGrams":290,"greenInputKg":"12.430","greenInputGrams":12430,"outputKg":"0.100","outputGrams":100,"status":"COMPLETED","note":"�ϳ�����","createdAt":"2026-04-09T02:51:00Z","startedAt":"2026-04-09T02:51:00Z","completedAt":"2026-06-15T04:00:00Z","completedBy":"ֵ��Ա","commandId":"ver-green-79","version":1,"roastedLotId":114},"roastedLot":{"id":114,"code":"RL-0079-1","roastId":79,"bean":"˪��΢��","gramsIn":100,"shippedGrams":0,"adjustGrams":0,"reservedGrams":0,"availableGrams":100,"status":"ACTIVE","createdAt":"2026-06-15T04:00:00Z"},"ledgerEntries":[{"id":5490,"entryNo":"LE-005490","entryType":"ROAST_CONSUME","account":"GREEN","greenLotId":39,"roastedLotId":null,"roastId":79,"reservationId":null,"qtyKg":"12.430","qtyGrams":-12430,"businessDate":"2026-06-15","occurredAt":"2026-06-15T04:00:00Z","operationId":"OP-3a35d34a2510","note":"�깤��������","createdAt":"2026-06-15T04:00:00Z"},{"id":5491,"entryNo":"LE-005491","entryType":"ROAST_OUTPUT","account":"ROASTED","greenLotId":null,"roastedLotId":114,"roastId":79,"reservationId":null,"qtyKg":"0.100","qtyGrams":100,"businessDate":"2026-06-15","occurredAt":"2026-06-15T04:00:00Z","operationId":"OP-3a35d34a2510","note":"�깤�����춹","createdAt":"2026-06-15T04:00:00Z"}],"commandId":"ver-green-79"}
+E       AssertionError: {"roast":{"id":79,"code":"R-0079","greenLotId":39,"bean":"˪��΢��","plannedKg":"0.290","plannedGrams":290,"greenInputKg":"12.430","greenInputGrams":12430,"outputKg":"0.100","outputGrams":100,"status":"COMPLETED","note":"�ϳ�����","createdAt":"2026-04-09T02:51:00Z","startedAt":"2026-04-09T02:51:00Z","completedAt":"2026-06-15T04:00:00Z","completedBy":"ֵ��Ա","commandId":"ver-green-79","version":1,"roastedLotId":114},"roastedLot":{"id":114,"code":"RL-0079-1","roastId":79,"bean":"˪��΢��","gramsIn":100,"shippedGrams":0,"adjustGrams":0,"reservedGrams":0,"availableGrams":100,"status":"ACTIVE","createdAt":"2026-06-15T04:00:00Z"},"ledgerEntries":[{"id":5483,"entryNo":"LE-005483","entryType":"ROAST_CONSUME","account":"GREEN","greenLotId":39,"roastedLotId":null,"roastId":79,"reservationId":null,"qtyKg":"12.430","qtyGrams":-12430,"businessDate":"2026-06-15","occurredAt":"2026-06-15T04:00:00Z","operationId":"OP-d7bf94ac9183","note":"�깤��������","createdAt":"2026-06-15T04:00:00Z"},{"id":5484,"entryNo":"LE-005484","entryType":"ROAST_OUTPUT","account":"ROASTED","greenLotId":null,"roastedLotId":114,"roastId":79,"reservationId":null,"qtyKg":"0.100","qtyGrams":100,"businessDate":"2026-06-15","occurredAt":"2026-06-15T04:00:00Z","operationId":"OP-d7bf94ac9183","note":"�깤�����춹","createdAt":"2026-06-15T04:00:00Z"}],"commandId":"ver-green-79"}
 E       assert 200 == 409
 E        +  where 200 = <Response [200 OK]>.status_code
 
 api_tests\test_ac3_state_machine.py:33: AssertionError
 ____________ test_complete_receipt_replay_conflict_and_new_command ____________
 
-api = <httpx.Client object at 0x0000024FAA309220>
+api = <httpx.Client object at 0x000001EBFCD5EB10>
 
     def test_complete_receipt_replay_conflict_and_new_command(api):
         roast = pick_roasting(api)
@@ -284,15 +284,15 @@ E       assert {'commandId':...0080-2', ...}} == {'commandId':...0080-1', ...}}
 E         
 E         Omitting 1 identical items, use -vv to show
 E         Differing items:
-E         {'roast': {'bean': 'Ϫʯ����', 'code': 'R-0080', 'commandId': 'ver-complete-80', 'completedAt': '2026-06-15T04:00:00Z', ...}} != {'roast': {'bean': 'Ϫʯ����', 'code': 'R-0080', 'commandId': 'ver-complete-80', 'completedAt': '2026-06-15T04:00:00Z', ...}}
-E         {'ledgerEntries': [{'account': 'GREEN', 'businessDate': '2026-06-15', 'createdAt': '2026-06-15T04:00:00Z', 'entryNo': ...'account': 'ROASTED', 'businessDate': '2026-06-15', 'createdAt': '2026-06-15T04:00:00Z', 'entryNo': 'LE-005495', ...}]} != {'ledgerEntries': [{'accoun...
+E         {'ledgerEntries': [{'account': 'GREEN', 'businessDate': '2026-06-15', 'createdAt': '2026-06-15T04:00:00Z', 'entryNo': ...'account': 'ROASTED', 'businessDate': '2026-06-15', 'createdAt': '2026-06-15T04:00:00Z', 'entryNo': 'LE-005488', ...}]} != {'ledgerEntries': [{'account': 'GREEN', 'businessDate': '2026-06-15', 'createdAt': '2026-06-15T04:00:00Z', 'entryNo': ...'account': 'ROASTED', 'businessDate': '2026-06-15', 'createdAt': '2026-06-15T04:00:00Z', 'entryNo': 'LE-005486', ...}]}
+E         {'roastedLot': {'adjustGrams': 0,...
 E         
 E         ...Full output truncated (3 lines hidden), use '-vv' to show
 
 api_tests\test_ac3_state_machine.py:58: AssertionError
 ____ test_legacy_void_reopen_recomplete_keeps_ledger_and_green_consistent _____
 
-api = <httpx.Client object at 0x0000024FAA309220>
+api = <httpx.Client object at 0x000001EBFCD5EB10>
 
     def test_legacy_void_reopen_recomplete_keeps_ledger_and_green_consistent(api):
         detail = pick_completed_without_active_reservations(api)
@@ -320,7 +320,7 @@ E        +  where 409 = <Response [409 Conflict]>.status_code
 api_tests\test_ac4_legacy.py:24: AssertionError
 _______________ test_legacy_inventory_counts_green_and_roasted ________________
 
-api = <httpx.Client object at 0x0000024FAA309220>
+api = <httpx.Client object at 0x000001EBFCD5EB10>
 
     def test_legacy_inventory_counts_green_and_roasted(api):
         green = None
@@ -343,7 +343,7 @@ E        +  where 500 = <Response [500 Internal Server Error]>.status_code
 api_tests\test_ac4_legacy.py:71: AssertionError
 ______________ test_void_reopen_cancel_count_require_command_id _______________
 
-api = <httpx.Client object at 0x0000024FAA309220>
+api = <httpx.Client object at 0x000001EBFCD5EB10>
 
     def test_void_reopen_cancel_count_require_command_id(api):
         roasting = pick_roasting(api)
@@ -372,4 +372,4 @@ FAILED api_tests/test_ac3_state_machine.py::test_complete_receipt_replay_conflic
 FAILED api_tests/test_ac4_legacy.py::test_legacy_void_reopen_recomplete_keeps_ledger_and_green_consistent
 FAILED api_tests/test_ac4_legacy.py::test_legacy_inventory_counts_green_and_roasted
 FAILED api_tests/test_ac5_commands_required.py::test_void_reopen_cancel_count_require_command_id
-17 failed, 3 passed in 9.07s
+17 failed, 3 passed in 5.84s

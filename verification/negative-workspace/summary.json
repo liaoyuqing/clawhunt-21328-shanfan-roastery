@@ -17,6 +17,11 @@
       "detail": "exit=0"
     },
     {
+      "name": "AC2-legacy-regression",
+      "ok": true,
+      "detail": "exit=0"
+    },
+    {
       "name": "AC2-install-verifier-deps",
       "ok": true,
       "detail": "exit=0"
@@ -59,7 +64,7 @@
     {
       "name": "AC3-AC4-http-verifier",
       "ok": false,
-      "detail": "17 failed, 3 passed in 9.07s"
+      "detail": "17 failed, 3 passed in 5.84s"
     },
     {
       "name": "AC3-states-probe",
@@ -72,7 +77,7 @@
       "detail": "[UI] RESULT: FAIL (passed=0, failed=5)"
     }
   ],
-  "passed": 9,
+  "passed": 10,
   "failed": 5,
   "result": "FAIL"
 }

@@ -1,13 +1,13 @@
 
 === pytest-api-verifier ===
 command: pytest-api-verifier
-exit: 1  seconds: 9.5
+exit: 1  seconds: 8.1
 ...F...FF.F.........                                                     [100%]
 ================================== FAILURES ===================================
 ___________ test_twelve_concurrent_reservations_300g_against_1000g ____________
 
-api = <httpx.Client object at 0x000002242AE9EB10>
-base_url = 'http://<loopback>:62647/api/v1'
+api = <httpx.Client object at 0x000002082361EB10>
+base_url = 'http://<loopback>:58935/api/v1'
 
     def test_twelve_concurrent_reservations_300g_against_1000g(api, base_url):
         lot = pick_lot(api, 1300)
@@ -34,14 +34,14 @@ base_url = 'http://<loopback>:62647/api/v1'
         successes = [item for item in results if item[0] == 200]
         conflicts = [item for item in results if item[0] == 409 and item[1] == "INSUFFICIENT_STOCK"]
 >       assert len(successes) == 3, results
-E       AssertionError: [(200, ''), (409, 'INSUFFICIENT_STOCK'), (200, ''), (200, ''), (409, 'INSUFFICIENT_STOCK'), (409, 'INSUFFICIENT_STOCK'), ...]
-E       assert 5 == 3
-E        +  where 5 = len([(200, ''), (200, ''), (200, ''), (200, ''), (200, '')])
+E       AssertionError: [(200, ''), (200, ''), (200, ''), (409, 'INSUFFICIENT_STOCK'), (409, 'INSUFFICIENT_STOCK'), (409, 'INSUFFICIENT_STOCK'), ...]
+E       assert 4 == 3
+E        +  where 4 = len([(200, ''), (200, ''), (200, ''), (200, '')])
 
 api_tests\test_ac3_concurrency.py:33: AssertionError
 _________ test_reservation_command_replay_conflict_and_required_field _________
 
-api = <httpx.Client object at 0x000002242AE9EB10>
+api = <httpx.Client object at 0x000002082361EB10>
 
     def test_reservation_command_replay_conflict_and_required_field(api):
         lot = pick_lot(api, 800)
@@ -62,13 +62,13 @@ E
 E         Omitting 1 identical items, use -vv to show
 E         Differing items:
 E         {'roastedLot': {'adjustGrams': 0, 'availableGrams': 574, 'bean': '�������', 'code': 'RL-0005-1', ...}} != {'roastedLot': {'adjustGrams': 0, 'availableGrams': 774, 'bean': '�������', 'code': 'RL-0005-1', ...}}
-E         {'reservation': {'cancelledAt': None, 'commandId': 'ver-res-5-6377ccbc', 'createdAt': '2026-06-15T04:00:00Z', 'id': 129, ...}} != {'reservation': {'cancelledAt': None, 'commandId': 'ver-res-5-e397b2ba', 'createdAt': '2026-06-15T04:00:00Z', 'id': 128, ...}}
+E         {'reservation': {'cancelledAt': None, 'commandId': 'ver-res-5-79e4c88d', 'createdAt': '2026-06-15T04:00:00Z', 'id': 128, ...}} != {'reservation': {'cancelledAt': None, 'commandId': 'ver-res-5-c9ace417', 'createdAt': '2026-06-15T04:00:00Z', 'id': 127, ...}}
 E         Use -v to get more diff)
 
 api_tests\test_ac3_idempotency.py:39: AssertionError
 __________ test_summary_matches_paged_integer_sum_and_all_invariants __________
 
-api = <httpx.Client object at 0x000002242AE9EB10>
+api = <httpx.Client object at 0x000002082361EB10>
 
     def test_summary_matches_paged_integer_sum_and_all_invariants(api):
         started = time.perf_counter()
@@ -101,12 +101,12 @@ api = <httpx.Client object at 0x000002242AE9EB10>
             assert lot["availableGrams"] == on_hand - lot["reservedGrams"]
             assert roasted_by_lot.get(lot["id"], 0) == on_hand
 >           assert lot["availableGrams"] >= 0
-E           assert -800 >= 0
+E           assert -500 >= 0
 
 api_tests\test_ac3_ledger_invariants.py:50: AssertionError
 ___________ test_reservation_cancel_restores_available_and_replays ____________
 
-api = <httpx.Client object at 0x000002242AE9EB10>
+api = <httpx.Client object at 0x000002082361EB10>
 
     def test_reservation_cancel_restores_available_and_replays(api):
         lot = pick_lot(api, 600)
@@ -132,4 +132,4 @@ FAILED api_tests/test_ac3_concurrency.py::test_twelve_concurrent_reservations_30
 FAILED api_tests/test_ac3_idempotency.py::test_reservation_command_replay_conflict_and_required_field
 FAILED api_tests/test_ac3_ledger_invariants.py::test_summary_matches_paged_integer_sum_and_all_invariants
 FAILED api_tests/test_ac3_reservation_validation.py::test_reservation_cancel_restores_available_and_replays
-4 failed, 16 passed in 7.40s
+4 failed, 16 passed in 6.27s

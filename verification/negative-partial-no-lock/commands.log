@@ -40,7 +40,7 @@ exit: 0  seconds: 0.2
 
 === check-uniqueness ===
 command: check-uniqueness
-exit: 0  seconds: 22.6
+exit: 0  seconds: 54.3
 [AC5] own fingerprint size: 20
 [AC5] pid=2601 ZERO-OVERLAP
 [AC5] pid=2872 ZERO-OVERLAP

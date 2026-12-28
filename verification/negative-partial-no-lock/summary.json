@@ -12,12 +12,12 @@
       "detail": "exit=0"
     },
     {
-      "name": "AC2-target-venv",
+      "name": "AC2-install-api-deps",
       "ok": true,
       "detail": "exit=0"
     },
     {
-      "name": "AC2-install-api-deps",
+      "name": "AC2-legacy-regression",
       "ok": true,
       "detail": "exit=0"
     },
@@ -64,7 +64,7 @@
     {
       "name": "AC3-AC4-http-verifier",
       "ok": false,
-      "detail": "4 failed, 16 passed in 7.40s"
+      "detail": "4 failed, 16 passed in 6.27s"
     },
     {
       "name": "AC3-states-probe",

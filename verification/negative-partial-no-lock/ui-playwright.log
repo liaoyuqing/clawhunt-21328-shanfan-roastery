@@ -1,7 +1,7 @@
 
 === playwright-ui-verifier ===
 command: playwright-ui-verifier
-exit: 0  seconds: 36.7
+exit: 0  seconds: 33.3
 [UI] scenarios: 5 (double-click, slow-retry, reservation-refresh, oversell-error, reports-refresh)
 [UI] PASS double-click-completes-once-and-invalidates
 [UI] PASS slow-response-retry-reuses-command-id

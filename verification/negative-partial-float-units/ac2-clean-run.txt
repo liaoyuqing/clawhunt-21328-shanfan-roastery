@@ -1,27 +1,35 @@
 山矾烘焙所 21328 · 干净环境安装 / 构建 / 测试记录
 
-=== venv-create-target ===
-command: venv-create-target
-exit: 0  seconds: 13.2
-
 === pip-install-api ===
 command: pip-install-api
-exit: 0  seconds: 24.3
+exit: 0  seconds: 3.8
+
+=== pytest-legacy-regression ===
+command: pytest-legacy-regression
+exit: 0  seconds: 6.8
+.............                                                            [100%]
+============================== warnings summary ===============================
+tests/test_legacy_inventory.py::test_green_list_and_detail
+  <local-path> DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+13 passed, 1 warning in 4.77s
 
 === pip-install-verifier ===
 command: pip-install-verifier
-exit: 0  seconds: 4.1
+exit: 0  seconds: 4.0
 
 === npm-ci-web ===
 command: npm-ci-web
-exit: 0  seconds: 24.2
+exit: 0  seconds: 33.1
 npm warn Unknown env config "minimum-release-age". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
 
-added 73 packages in 21s
+added 73 packages in 31s
 
 === npm-run-typecheck ===
 command: npm-run-typecheck
-exit: 0  seconds: 10.9
+exit: 0  seconds: 13.7
 npm warn Unknown env config "minimum-release-age". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
 
 > shanfan-web@1.0.0 typecheck
@@ -29,7 +37,7 @@ npm warn Unknown env config "minimum-release-age". This will stop working in the
 
 === npm-run-build ===
 command: npm-run-build
-exit: 0  seconds: 25.2
+exit: 0  seconds: 14.3
 npm warn Unknown env config "minimum-release-age". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
 
 > shanfan-web@1.0.0 build
@@ -37,10 +45,10 @@ npm warn Unknown env config "minimum-release-age". This will stop working in the
 
 === npm-ci-verifier-ui ===
 command: npm-ci-verifier-ui
-exit: 0  seconds: 12.8
+exit: 0  seconds: 3.3
 npm warn Unknown env config "minimum-release-age". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
 
-added 2 packages in 11s
+added 2 packages in 2s
 
 === seed-determinism ===
 run1: {"bulkPairs": 2500, "digest": "2378da046cec942046916d7107f7adf413950f1231a3500959803678b7d2eae9", "greenLots": 45, "ledgerEntries": 5452, "reservations": 121, "roastedLots": 103, "roasts": 123}
